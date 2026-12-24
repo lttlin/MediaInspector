@@ -19,17 +19,23 @@ Open [127.0.0.1:4319](http://127.0.0.1:4319/). For the optimized app, stop the d
 
 ## A first inspection
 
-1. The **Ember Lake** sample opens paused. Use the arrow buttons to step through the flock, or drag the timeline. **Save frame** downloads a PNG. The sample menu also opens the JPEG.
+1. The **Ember Lake** sample opens paused. Use the arrow buttons to step through the flock, or drag the timeline. **Save frame** downloads a PNG. **Contact sheet** saves a grid of frames without moving the playhead. The sample menu also opens the JPEG.
 2. Drop one of your files anywhere or choose **Open file** (Ctrl/Cmd + O). Space toggles playback. Left and right arrows step through video frames or seek five seconds in audio when focus is outside the timeline and form controls.
 3. Check **Overview** for grouped properties. **Metadata** shows selected embedded tags and technical identifiers. **JSON** previews the same report you can copy or download. Close the file with ×. The help menu reopens either sample.
 
 | Input | Tools | Formats |
 | --- | --- | --- |
-| Video | Playback speeds, timeline, indexed thumbnails, frame stepping, PNG capture, primary video and audio tracks | MP4, QuickTime, WebM, Matroska, MPEG-TS |
+| Video | Playback speeds, timeline, indexed thumbnails, frame stepping, PNG capture and contact sheets, primary video and audio tracks | MP4, QuickTime, WebM, Matroska, MPEG-TS |
 | Audio | Channel 1 peak envelope, sample peak and RMS, spectrum at the playhead, frequency probe | WAVE, MP3, M4A, AAC/ADTS, FLAC, Ogg with compatible codecs |
 | Images | Fit, native pixels, wheel/button zoom, drag to pan, selected EXIF fields | JPEG, PNG, GIF, WebP, BMP, AVIF |
 
 Supported containers can hold codecs your browser cannot play. Playback, image decoding, clipboard access, full screen and hardware decoding depend on the environment. Some files still yield useful track details without a preview. Empty, unrecognized and damaged files have recovery prompts. The app checks for common truncation cases and does not validate every byte. Animated images use the browser image viewer.
+
+## Make a contact sheet
+
+Choose **Contact sheet** below the timeline to save `MediaInspector.contact-sheet.png`. The grid includes up to 12 evenly spaced frame **indices**, including the first and last. Clips with fewer frames use every indexed frame. Each thumbnail shows its full picture and carries the one-based frame number and presentation time. With variable frame rates, the intervals between captions may differ.
+
+A sheet requires a frame index and a compatible decoder. The app checks every timestamp before offering a download. Click × beside the progress count to cancel, or close the file to discard any unsaved sheet.
 
 ## How to read the results
 
@@ -41,7 +47,7 @@ Supported containers can hold codecs your browser cannot play. Playback, image d
 
 ## Privacy and reports
 
-By default, JSON preview, clipboard copy and export all omit the file name and metadata block. The download uses a generic name. Clear **Omit filename and tags from report** to include them for the current file. Opening a different file resets this control. Technical measurements such as size and duration remain visible. The toggle only affects the report, not screenshots or saved frames.
+By default, JSON preview, clipboard copy and export all omit the file name and metadata block. The download uses a generic name. Clear **Omit filename and tags from report** to include them for the current file. Opening a different file resets this control. Technical measurements such as size and duration remain visible. The toggle affects only the report. Single frames and contact sheets always use generic filenames. Check the pictures for visible private details before sharing.
 
 The application reads local File objects in the tab. It requests the app and its own samples from the local server. Once loaded, user-file analysis and export work with the network disabled. There are no analytics, external fonts, URL imports or playlist fetching. Switching or closing a file revokes its object URL and disposes the media input. Only an explicit language preference is kept in local storage.
 
@@ -64,7 +70,7 @@ npm run build
 npm run test:browser
 ```
 
-The browser suite uses a separate **mediainspector** Playwright project with local Chrome. It reuses the app on port 4319 or builds and starts a preview when the port is free. For Playwright Chromium, install that browser separately and set `MI_BROWSER=chromium`. Codec support varies by build. Six additional tests run when FFmpeg is available with libmp3lame, FLAC, AAC, libopus and libvpx-vp9. These use digital silence and the original sample. Generated fixtures and failure screenshots stay under ignored `output/`.
+The browser suite uses a separate **mediainspector** Playwright project with local Chrome. It reuses the app on port 4319 or builds and starts a preview when the port is free. For Playwright Chromium, install that browser separately and set `MI_BROWSER=chromium`. Codec support varies by build. Seven additional tests run when FFmpeg is available with libmp3lame, FLAC, AAC, libopus and libvpx-vp9. These use digital silence and the original sample. Generated fixtures and failure screenshots stay under ignored `output/`.
 
 [The sample script](scripts/sample.mjs) draws seeded mountain ridges, forests, a lookout, water and moving birds. Run `npm run sample` with FFmpeg and libx264 to regenerate the JPEG and the 12-second, 1600 × 900, 24 fps MP4 without an audio track. No external assets are fetched.
 

@@ -3,6 +3,7 @@ import {
   Camera,
   ChevronDown,
   Crosshair,
+  Grid2X2,
   Maximize,
   Pause,
   Play,
@@ -10,6 +11,7 @@ import {
   StepForward,
   Volume2,
   VolumeX,
+  X,
 } from 'lucide-react'
 import { CanvasSink } from 'mediabunny'
 import {
@@ -21,16 +23,18 @@ import {
   type Position,
 } from './analysis/model.ts'
 import { spectrum } from './analysis/signal.ts'
+import { contactSheet, decodeTime, matchesFrame } from './analysis/sheet.ts'
 import { SignalView } from './SignalView.tsx'
 import { fullScreen, type ViewProps } from './Photo.tsx'
 
-function Filmstrip({ media }: { media: Inspection }) {
+function Filmstrip({ media, onReady }: { media: Inspection; onReady: (ready: boolean) => void }) {
   const strip = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const c = strip.current!.getContext('2d')!
     let canceled = false
     async function render() {
-      if (!media.video || !media.times || !(await media.video.canDecode())) return
+      if (!media.video || !media.times || !(await media.video.canDecode()) || canceled) return
+      onReady(true)
       const sink = new CanvasSink(media.video, { width: 160, height: 90, fit: 'cover' })
       const count = 12
       const times = Array.from({ length: count }, (_, i) => (media.duration * i) / count)
@@ -47,7 +51,7 @@ function Filmstrip({ media }: { media: Inspection }) {
     return () => {
       canceled = true
     }
-  }, [media])
+  }, [media, onReady])
   return <canvas ref={strip} aria-hidden="true" width={1920} height={90} />
 }
 
@@ -70,6 +74,10 @@ export function Player({
   const [failed, setFailed] = useState(false)
   const [scrubbing, setScrubbing] = useState(false)
   const [ready, setReady] = useState(false)
+  const [canMakeSheet, setCanMakeSheet] = useState(false)
+  const [completed, setCompleted] = useState<number | null>(null)
+  const job = useRef<AbortController | null>(null)
+  useEffect(() => () => job.current?.abort(), [media])
   const canHear = media.groups.some(
     (g) => g.title === 'audio' && g.fields.some((f) => f.id === 'channels'),
   )
@@ -99,8 +107,8 @@ export function Player({
     let stale = false
     async function decode(track: NonNullable<typeof video>, target: number, number: number) {
       if (!(await track.canDecode()) || stale) return
-      const result = await new CanvasSink(track).getCanvas(target + 0.000002)
-      if (stale || !result || Math.abs(result.timestamp - target) > 0.000002) return
+      const result = await new CanvasSink(track).getCanvas(decodeTime(target))
+      if (stale || !result || !matchesFrame(result.timestamp, target)) return
       const node = canvas.current!
       node.width = result.canvas.width
       node.height = result.canvas.height
@@ -195,15 +203,38 @@ export function Player({
       frame.width = source instanceof HTMLCanvasElement ? source.width : source.videoWidth
       frame.height = source instanceof HTMLCanvasElement ? source.height : source.videoHeight
       frame.getContext('2d')!.drawImage(source, 0, 0)
-      frame.toBlob((blob) =>
-        blob
-          ? download(blob, media.file.name + '-' + mode + '-' + Math.round(shownTime * 1000) + 'ms.png')
-          : notify('actionError'),
-      )
+      frame.toBlob((blob) => {
+        if (source !== canvas.current && source !== element.current) return
+        if (blob)
+          download(blob, 'MediaInspector-' + mode + '-' + Math.round(shownTime * 1000) + 'ms.png')
+        else notify('actionError')
+      })
     } catch {
       notify('actionError')
     }
   }
+  async function exportSheet() {
+    if (job.current) {
+      job.current.abort()
+      job.current = null
+      setCompleted(null)
+      return
+    }
+    const task = (job.current = new AbortController())
+    setCompleted(0)
+    try {
+      const png = await contactSheet(media, task.signal, setCompleted)
+      if (!task.signal.aborted) download(png, 'MediaInspector.contact-sheet.png')
+    } catch {
+      if (!task.signal.aborted) notify('sheetError')
+    } finally {
+      if (job.current === task) {
+        job.current = null
+        setCompleted(null)
+      }
+    }
+  }
+  const sheetLabel = t(completed === null ? 'sheet' : 'cancelSheet')
   const range = (
     <input
       type="range"
@@ -338,7 +369,7 @@ export function Player({
           ))}
         </div>
         <div className="track">
-          {video ? <Filmstrip media={media} /> : <div className="rail" />}
+          {video ? <Filmstrip media={media} onReady={setCanMakeSheet} /> : <div className="rail" />}
           <div className="playhead" style={{ left: (100 * shownTime) / duration + '%' }} />
           {range}
         </div>
@@ -357,10 +388,22 @@ export function Player({
               {t(mode)}
             </span>
           </div>
-          <button className="save" onClick={save} disabled={!precise && !ready}>
-            <Camera />
-            {t('capture')}
-          </button>
+          <div className="captures">
+            <button className="save" onClick={save} disabled={!precise && !ready}>
+              <Camera />
+              {t('capture')}
+            </button>
+            <button
+              className="save"
+              aria-label={sheetLabel}
+              title={canMakeSheet ? sheetLabel : t('sheetUnavailable')}
+              onClick={exportSheet}
+              disabled={!canMakeSheet}
+            >
+              {completed === null ? <Grid2X2 /> : <X />}
+              {completed === null ? sheetLabel : completed + ' / ' + Math.min(12, times!.length)}
+            </button>
+          </div>
         </div>
       ) : (
         <div className="playerfoot">{t('signalInfo')}</div>

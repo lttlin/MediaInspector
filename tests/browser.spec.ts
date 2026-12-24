@@ -74,6 +74,7 @@ test('six languages preserve current frame, playback speed, selected tab and fit
     await expect(page.locator('.speed select')).toHaveValue('0.5')
     await expect(button(page, strings.metadata)).toHaveAttribute('aria-pressed', 'true')
     await expect(page.locator('.mode')).toHaveText(strings.precise)
+    await expect(button(page, strings.sheet)).toBeEnabled()
     for (const width of [320, 375, 520, 930, 1400]) {
       await page.setViewportSize({ width, height: 800 })
       await layout(page)
@@ -122,9 +123,79 @@ test('timeline, playback, real frame export, metadata and JSON download', async 
   expect(JSON.parse(await page.locator('pre').innerText())).toEqual(json)
   const pending = page.waitForEvent('download')
   await button(page, 'Save frame').click()
-  const png = await readFile(await (await pending).path())
+  const file = await pending
+  expect(file.suggestedFilename()).toMatch(/^MediaInspector-precise-\d+ms\.png$/)
+  const png = await readFile(await file.path())
   expect(png.toString('ascii', 1, 4)).toBe('PNG')
   expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1600, 900])
+})
+
+test('contact sheet exports 12 distinct frames offline without moving the playhead', async ({
+  page,
+  context,
+}) => {
+  await start(page)
+  await button(page, 'Next frame').click()
+  await expect(page.locator('.mode.precise')).toBeVisible()
+  const position = await page.locator('.clock').innerText()
+  await context.setOffline(true)
+  const pending = page.waitForEvent('download', { timeout: 12000 })
+  await button(page, 'Contact sheet').click()
+  const file = await pending
+  expect(file.suggestedFilename()).toBe('MediaInspector.contact-sheet.png')
+  const png = await readFile(await file.path())
+  expect(png.toString('ascii', 1, 4)).toBe('PNG')
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1280, 636])
+  expect(png.includes('Ember-Lake')).toBe(false)
+  const tiles = await page.evaluate(async (encoded) => {
+    const image = new Image()
+    image.src = 'data:image/png;base64,' + encoded
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = 320
+    canvas.height = 180
+    const ctx = canvas.getContext('2d')!
+    const unique = new Set<string>()
+    for (let i = 0; i < 12; i++) {
+      // Exclude the label so a blank sheet with different captions cannot pass.
+      ctx.drawImage(image, (i % 4) * 320, Math.floor(i / 4) * 212, 320, 180, 0, 0, 320, 180)
+      unique.add(canvas.toDataURL())
+    }
+    return unique.size
+  }, png.toString('base64'))
+  expect(tiles).toBe(12)
+  await expect(page.locator('.clock')).toHaveText(position)
+  await expect(page.locator('.mode.precise')).toBeVisible()
+})
+
+test('cancel and replace a file while a contact sheet is encoding', async ({ page }) => {
+  await start(page)
+  await expect(button(page, 'Contact sheet')).toBeEnabled()
+  await page.evaluate(() => {
+    HTMLCanvasElement.prototype.toBlob = function (callback) {
+      document.body.dataset.encoding = 'pending'
+      document.addEventListener(
+        'release-encoder',
+        () => {
+          delete document.body.dataset.encoding
+          callback(new Blob(['canceled']))
+        },
+        { once: true },
+      )
+    }
+    // A late click is detectable even if the browser suppresses a download.
+    HTMLAnchorElement.prototype.click = () => {
+      document.body.dataset.download = 'unexpected'
+    }
+  })
+  for (const action of ['Cancel contact sheet', 'Close file']) {
+    await button(page, 'Contact sheet').click()
+    await expect(page.locator('body')).toHaveAttribute('data-encoding', 'pending')
+    await button(page, action).click()
+    await page.evaluate(() => document.dispatchEvent(new Event('release-encoder')))
+    await expect(page.locator('body')).not.toHaveAttribute('data-encoding')
+    await expect(page.locator('body')).not.toHaveAttribute('data-download')
+  }
 })
 
 test('without WebCodecs, never label a browser seek as exact', async ({ page }) => {
@@ -135,6 +206,7 @@ test('without WebCodecs, never label a browser seek as exact', async ({ page }) 
     .poll(() => page.locator('video').evaluate((v) => (v as HTMLVideoElement).currentTime))
     .toBeGreaterThan(0.03)
   await expect(page.locator('.mode')).toHaveText('Approximate seek')
+  await expect(button(page, 'Contact sheet')).toBeDisabled()
   const json = await report(page)
   expect(json.position.mode).toBe('approximate')
   expect(json.position.frame).toBeUndefined()

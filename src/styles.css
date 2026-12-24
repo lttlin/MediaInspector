@@ -461,11 +461,18 @@ input[type='range'] {
 .playerfoot {
   padding: 22px 22px 18px;
   min-height: 58px;
+  flex-wrap: wrap;
   color: var(--muted);
   font-size: 12px;
 }
 .readout {
   gap: 18px;
+}
+.captures {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
 }
 .counter {
   color: #e3e3e8;
@@ -1002,6 +1009,9 @@ dialog p,
   .readout {
     flex-wrap: wrap;
     column-gap: 10px;
+  }
+  .captures {
+    gap: 2px 12px;
   }
   .save {
     flex-shrink: 0;

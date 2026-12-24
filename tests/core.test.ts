@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { resolveLanguage, translator, locales, type Lang } from '../src/i18n.ts'
 import { field, indexAt, report, timecode, display } from '../src/analysis/model.ts'
 import { spectrum, envelope } from '../src/analysis/signal.ts'
+import { sheetPlan, decodeTime, matchesFrame } from '../src/analysis/sheet.ts'
 import { imageType, inspect, InspectError } from '../src/analysis/inspect.ts'
 import { silentWave } from './fixtures.ts'
 
@@ -62,6 +63,39 @@ test('time indexing follows presentation timestamps even at uneven intervals', (
   assert.equal(field('rate', NaN, 'fps', true).status, 'unavailable')
   assert.equal(field('frames', 0).status, 'measured')
 })
+test('sheets sample unique indexed frames, including the endpoints and irregular short clips', () => {
+  const times = [0, 0.042, 0.167, 0.417]
+  const portrait = sheetPlan(times, 360, 640)
+  assert.deepEqual(
+    portrait.frames.map((f) => f.seconds),
+    times,
+  )
+  assert.deepEqual([portrait.width, portrait.height], [360, 704])
+  const single = sheetPlan([0], 1080, 1080)
+  assert.deepEqual(single.frames, [{ index: 0, seconds: 0, x: 0, y: 0 }])
+  assert.deepEqual([single.width, single.height], [256, 288])
+  for (const length of [2, 3, 11, 12, 13, 288, 36000]) {
+    const timeline = Array.from({ length }, (_, i) => i / 24)
+    const { frames, w, h, width, height } = sheetPlan(timeline, 1600, 900)
+    assert.equal(frames.length, Math.min(length, 12))
+    assert.equal(frames[0].index, 0)
+    assert.equal(frames.at(-1)!.index, length - 1)
+    for (const [i, f] of frames.entries()) {
+      assert.ok(i === 0 || f.index > frames[i - 1].index)
+      assert.equal(f.seconds, timeline[f.index])
+      assert.ok(f.x + w <= width && f.y + h + 32 <= height)
+    }
+  }
+})
+test('invalid indexes and mismatched timestamps cannot produce labeled frames', () => {
+  for (const times of [[], [-1], [0, NaN], [0, 0], [0, 1, 0.5]])
+    assert.throws(() => sheetPlan(times, 100, 50), RangeError)
+  assert.throws(() => sheetPlan([0], 0, 50), RangeError)
+  assert.ok(decodeTime(0.15) > 0.15)
+  assert.ok(matchesFrame(0.150001, 0.15))
+  assert.ok(!matchesFrame(NaN, 0.15))
+  assert.ok(!matchesFrame(0.150003, 0.15))
+})
 test('envelope, RMS, quiet floor and FFT bins use decoded numbers', () => {
   const data = envelope(new Float32Array([0.5, -0.25, 0, 1]), 16000, 2)
   assert.deepEqual([...data.envelope], [0.5, 1])
@@ -86,11 +120,12 @@ test('MP4 sample contains a timestamp index, two tags and zero audio tracks', as
       [12, 1600, 900, 24, 288],
     )
     assert.equal((await item.input!.getAudioTracks()).length, 0)
-    const json = report(item, { mode: 'precise', seconds: 0, frame: 1 })
-    const safe = report(item, undefined, undefined, true)
+    const position = { mode: 'precise', seconds: 0, frame: 1 } as const
+    const json = report(item, position, undefined, false)
+    const safe = report(item, position)
     assert.doesNotMatch(safe, /different-name|Ember Lake|modified|artist/)
     assert.equal(JSON.parse(safe).redacted, true)
-    assert.equal(report(item, { mode: 'precise', seconds: 0, frame: 1 }), json)
+    assert.equal(report(item, position, undefined, true), safe)
     const saved = JSON.parse(json)
     assert.equal(saved.metadata.find((f: { id: string }) => f.id === 'title').value, 'Ember Lake')
     assert.ok(saved.groups[1].fields.some((f: { status: string }) => f.status === 'inferred'))

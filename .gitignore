@@ -45,3 +45,9 @@ serviceAccount*.json
 auth.json
 storageState.json
 playwright/.auth/
+
+# Reports and images downloaded from the local inspector
+*.report.json
+MediaInspector.contact-sheet*.png
+MediaInspector-precise-*.png
+MediaInspector-approximate-*.png

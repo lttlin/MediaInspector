@@ -77,12 +77,7 @@ export type Position = {
   frame?: number
   spectrum?: { channel: 1; window: 'Hann'; samples: 4096; peakHz: number | null }
 }
-export function report(
-  media: Inspection,
-  position?: Position,
-  interpretation?: string,
-  redact = false,
-) {
+export function report(media: Inspection, position?: Position, interpretation?: string, redact = true) {
   const { kind, sample, groups, metadata, warning } = media
   return JSON.stringify(
     {
