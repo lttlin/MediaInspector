@@ -367,14 +367,13 @@ export function Player({
           <button
             className="jump-toggle"
             ref={trigger}
-            aria-label={t('jump')}
             title={t('jumpKeys')}
             aria-keyshortcuts="G Shift+G"
             aria-expanded={!!jump}
             aria-controls={jump ? 'jump' : undefined}
             onClick={() => (jump ? closeJump() : openJump('frame'))}
           >
-            {t('jump')} <kbd aria-hidden="true">G</kbd>
+            {t('jump')} <kbd>G</kbd>
           </button>
         )}
         <label className="select end speed">

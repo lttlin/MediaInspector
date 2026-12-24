@@ -61,7 +61,7 @@ test('VFR WebM steps over variable intervals by packet time', async ({ page }, i
     ['Timecode', '00:00.166', 2, 0.042],
     ['Timecode', '0.416', 3, 0.167],
   ] as const) {
-    await page.getByRole('button', { name: 'Go to', exact: true }).click()
+    await page.getByRole('button', { name: /^Go to(?: G)?$/ }).click()
     const control = page.getByRole('textbox', { name: field })
     await control.fill(value)
     await control.press('Enter')
@@ -151,7 +151,7 @@ test('nonzero start without an index supports estimates and time-only seeking wh
     await page.locator('input[type=file]').setInputFiles(file)
     await expect(page.locator('h1')).toHaveText('offset-' + rate + '.webm')
     await expect(page.locator('.clock')).toContainText('00:02.000')
-    await page.getByRole('button', { name: 'Go to', exact: true }).click()
+    await page.getByRole('button', { name: /^Go to(?: G)?$/ }).click()
     const frame = page.getByRole('textbox', { name: 'Frame number' })
     const time = page.getByRole('textbox', { name: 'Timecode' })
     if (rate === 24) {

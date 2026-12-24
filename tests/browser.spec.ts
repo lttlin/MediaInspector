@@ -8,6 +8,7 @@ const sample = 'public/samples/Ember-Lake.mp4'
 const photo = 'public/samples/Ember-Lake.jpg'
 const input = (page: Page) => page.locator('input[type=file]')
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const jumpToggle = (page: Page) => page.getByRole('button', { name: /^Go to(?: G)?$/ })
 const langSelect = (page: Page) => page.locator('.lang select')
 const txt = (page: Page) => page.locator('body').innerText()
 async function report(page: Page) {
@@ -63,6 +64,27 @@ for (const [preferences, fallback, expected] of [
   })
 }
 
+test('jump button name follows the visible shortcut across viewport and color scheme changes', async ({
+  page,
+}) => {
+  await start(page)
+  const toggle = page.locator('.jump-toggle')
+  await expect(toggle).toHaveAttribute('aria-keyshortcuts', 'G Shift+G')
+  await expect(toggle).toHaveAttribute('title', locales.en.jumpKeys)
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    for (const width of [1334, 640, 641, 375]) {
+      await page.setViewportSize({ width, height: 844 })
+      await expect(toggle.locator('kbd')).toBeVisible({ visible: width > 640 })
+      await expect(toggle).toHaveAccessibleName(width > 640 ? 'Go to G' : 'Go to')
+    }
+  }
+  await page.keyboard.press('g')
+  await expect(page.getByRole('textbox', { name: 'Frame number' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(toggle).toBeFocused()
+})
+
 test('six languages preserve current frame, playback speed, selected tab and fit small screens', async ({
   page,
 }) => {
@@ -71,7 +93,7 @@ test('six languages preserve current frame, playback speed, selected tab and fit
   await expect(page.locator('.mode.precise')).toBeVisible()
   await page.locator('.speed select').selectOption('0.5')
   await button(page, 'Metadata').click()
-  await button(page, 'Go to').click()
+  await jumpToggle(page).click()
   await page.getByLabel('Frame number').fill('289')
   await page.getByLabel('Frame number').press('Enter')
   for (const [id, strings] of Object.entries(locales)) {
@@ -89,6 +111,9 @@ test('six languages preserve current frame, playback speed, selected tab and fit
     await expect(button(page, strings.jumpToFrame)).toBeVisible()
     for (const width of [320, 375, 520, 930, 1400]) {
       await page.setViewportSize({ width, height: 800 })
+      await expect(page.locator('.jump-toggle')).toHaveAccessibleName(
+        width > 640 ? strings.jump + ' G' : strings.jump,
+      )
       await layout(page)
     }
     await page.setViewportSize({ width: 320, height: 640 })
@@ -220,7 +245,7 @@ test('without WebCodecs, never label a browser seek as exact', async ({ page }) 
     .toBeGreaterThan(0.03)
   await expect(page.locator('.mode')).toHaveText('Approximate seek')
   await expect(button(page, 'Contact sheet')).toBeDisabled()
-  await button(page, 'Go to').click()
+  await jumpToggle(page).click()
   await expect(page.getByText(locales.en.jumpUnverified)).toBeVisible()
   await page.getByLabel('Frame number').fill('145')
   await button(page, 'Go to frame').click()
@@ -460,7 +485,7 @@ test('frame and timecode jumps pause playback offline and only report verified p
   await context.setOffline(true)
   const frame = page.getByRole('textbox', { name: 'Frame number' })
   const time = page.getByRole('textbox', { name: 'Timecode' })
-  const trigger = button(page, 'Go to')
+  const trigger = jumpToggle(page)
   const position = async (n: number, clock: string) => {
     await expect(page.locator('.mode.precise')).toBeVisible()
     await expect(page.locator('.counter')).toHaveText('Frame ' + n + ' / 288')
@@ -515,7 +540,7 @@ test('invalid input and Escape preserve playback position, file replacement clea
   await start(page)
   const frame = page.getByRole('textbox', { name: 'Frame number' })
   const time = page.getByRole('textbox', { name: 'Timecode' })
-  await button(page, 'Go to').click()
+  await jumpToggle(page).click()
   for (const value of ['0', '289', '12.5', '-1']) {
     await frame.fill(value)
     await frame.press('Enter')
@@ -531,18 +556,18 @@ test('invalid input and Escape preserve playback position, file replacement clea
     locales.en.jumpTimeRange.replace('{end}', '00:12.000'),
   )
   await time.press('Escape')
-  await expect(button(page, 'Go to')).toBeFocused()
+  await expect(jumpToggle(page)).toBeFocused()
   await expect(page.locator('.counter')).toHaveText('Frame 1 / 288')
   await page.keyboard.press('g')
   await frame.fill('102')
   await input(page).setInputFiles(photo)
   await expect(page.locator('.viewport')).toBeVisible()
-  await expect(button(page, 'Go to')).toHaveCount(0)
+  await expect(jumpToggle(page)).toHaveCount(0)
   await input(page).setInputFiles(sample)
   await expect(page.locator('.mode.precise')).toBeVisible()
   await expect(page.locator('.counter')).toHaveText('Frame 1 / 288')
   await expect(frame).toHaveCount(0)
-  await button(page, 'Go to').click()
+  await jumpToggle(page).click()
   await expect(frame).toHaveValue('')
 })
 
