@@ -76,6 +76,7 @@ function Help({ t, open, close }: { t: Translate; open: OpenSample; close: () =>
             ['local', 'privacyInfo'],
             ['sources', 'sourcesInfo'],
             ['timeline', 'seekInfo'],
+            ['jump', 'jumpKeys'],
             ['audio', 'signalInfo'],
           ] as const
         ).map(([k, v]) => (

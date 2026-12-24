@@ -18,6 +18,7 @@ export type Inspection = {
   video?: InputVideoTrack
   input?: Input
   times?: number[]
+  videoStart?: number
   fps?: number
   audio?: AudioDataSet
   warning?: Key

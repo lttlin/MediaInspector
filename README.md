@@ -27,11 +27,20 @@ Open [127.0.0.1:4319](http://127.0.0.1:4319/). For the optimized app, stop the d
 
 | Input | Tools | Formats |
 | --- | --- | --- |
-| Video | Playback speeds, timeline, indexed thumbnails, frame stepping, PNG capture and contact sheets, primary video and audio tracks | MP4, QuickTime, WebM, Matroska, MPEG-TS |
+| Video | Playback speeds, timeline, indexed thumbnails, frame and timecode jumps, frame stepping, PNG capture and contact sheets, primary video and audio tracks | MP4, QuickTime, WebM, Matroska, MPEG-TS |
 | Audio | Channel 1 peak envelope, sample peak and RMS, spectrum at the playhead, frequency probe | WAVE, MP3, M4A, AAC/ADTS, FLAC, Ogg with compatible codecs |
 | Images | Fit, native pixels, wheel/button zoom, drag to pan, selected EXIF fields | JPEG, PNG, GIF, WebP, BMP, AVIF |
 
 Supported containers can hold codecs your browser cannot play. Playback, image decoding, clipboard access, full screen and hardware decoding depend on the environment. Some files still yield useful track details without a preview. Empty, unrecognized and damaged files have recovery prompts. The app checks for common truncation cases and does not validate every byte. Animated images use the browser image viewer.
+
+## Go to a frame or timecode
+
+Choose **Go to** beside the playback clock. Press **G** to focus the frame number or **Shift+G** for the timecode. Enter a value in either field and press **Enter** or click its return arrow. A valid jump pauses playback. Invalid input leaves playback unchanged. **Esc** closes the controls without seeking. Changing the file discards pending input and decoding work.
+
+- **Frame number** starts at 1. In Ember Lake, frame `145` starts at `00:06.000`. Frame `288` is the last frame.
+- **Timecode** accepts seconds, `MM:SS` or `HH:MM:SS`, with up to three decimal places using a dot or comma. Try `6.5`, `00:06.500` or `00:00:06,500`. Zero selects the first indexed frame. The displayed end time selects the last.
+- On variable-rate video, a time between timestamps selects the frame already on screen. A unique millisecond label takes priority so you can re-enter the time shown in the player or on a contact sheet. Only a verified decoded frame earns the **Exact frame** label.
+- Without an index, frame jumps use the estimated rate and the video start time. If neither the index nor a usable rate is available, enter a timecode instead. These jumps remain approximate. The browser may move an early request to the first playable time.
 
 ## Make a contact sheet
 
@@ -72,7 +81,7 @@ npm run build
 npm run test:browser
 ```
 
-The browser suite uses a separate **mediainspector** Playwright project with local Chrome. It reuses the app on port 4319 or builds and starts a preview when the port is free. For Playwright Chromium, install that browser separately and set `MI_BROWSER=chromium`. Codec support varies by build. Seven additional tests run when FFmpeg is available with libmp3lame, FLAC, AAC, libopus and libvpx-vp9. These use digital silence and the original sample. Generated fixtures and failure screenshots stay under ignored `output/`.
+The browser suite uses a separate **mediainspector** Playwright project with local Chrome. It reuses the app on port 4319 or builds and starts a preview when the port is free. For Playwright Chromium, install that browser separately and set `MI_BROWSER=chromium`. Codec support varies by build. Eight additional tests run when FFmpeg is available with libmp3lame, FLAC, AAC, libopus and libvpx-vp9. These use digital silence and the original sample. Generated fixtures and failure screenshots stay under ignored `output/`.
 
 [The sample script](scripts/sample.mjs) draws seeded mountain ridges, forests, a lookout, water and moving birds. Run `npm run sample` with FFmpeg and libx264 to regenerate the JPEG and the 12-second, 1600 × 900, 24 fps MP4 without an audio track. No external assets are fetched.
 

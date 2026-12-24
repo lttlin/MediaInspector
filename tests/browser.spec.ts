@@ -27,7 +27,11 @@ async function layout(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   expect(
     await page.evaluate(() =>
-      Array.from(document.querySelectorAll('.tabs,.transport,.playerfoot,.titlebar,header .wrap'))
+      Array.from(
+        document.querySelectorAll(
+          '.tabs,.transport,.playerfoot,.jump,.jump form,.titlebar,header .wrap',
+        ),
+      )
         .filter((e) => e.scrollWidth > e.clientWidth + 1)
         .map((e) => e.className),
     ),
@@ -67,6 +71,9 @@ test('six languages preserve current frame, playback speed, selected tab and fit
   await expect(page.locator('.mode.precise')).toBeVisible()
   await page.locator('.speed select').selectOption('0.5')
   await button(page, 'Metadata').click()
+  await button(page, 'Go to').click()
+  await page.getByLabel('Frame number').fill('289')
+  await page.getByLabel('Frame number').press('Enter')
   for (const [id, strings] of Object.entries(locales)) {
     await langSelect(page).selectOption(id)
     await expect(page.locator('html')).toHaveAttribute('lang', id)
@@ -75,6 +82,11 @@ test('six languages preserve current frame, playback speed, selected tab and fit
     await expect(button(page, strings.metadata)).toHaveAttribute('aria-pressed', 'true')
     await expect(page.locator('.mode')).toHaveText(strings.precise)
     await expect(button(page, strings.sheet)).toBeEnabled()
+    await expect(page.getByLabel(strings.jumpFrame, { exact: true })).toHaveValue('289')
+    await expect(page.getByLabel(strings.jumpTime, { exact: true })).toBeVisible()
+    await expect(page.getByRole('alert')).toHaveText(strings.jumpFrameRange.replace('{max}', '288'))
+    await expect(button(page, strings.jumpToTime)).toBeVisible()
+    await expect(button(page, strings.jumpToFrame)).toBeVisible()
     for (const width of [320, 375, 520, 930, 1400]) {
       await page.setViewportSize({ width, height: 800 })
       await layout(page)
@@ -82,6 +94,7 @@ test('six languages preserve current frame, playback speed, selected tab and fit
     await page.setViewportSize({ width: 320, height: 640 })
     await button(page, strings.help).click()
     await expect(page.getByRole('dialog')).toContainText(strings.privacyInfo)
+    await expect(page.getByRole('dialog')).toContainText(strings.jumpKeys)
     await layout(page)
     await page.keyboard.press('Escape')
   }
@@ -207,6 +220,12 @@ test('without WebCodecs, never label a browser seek as exact', async ({ page }) 
     .toBeGreaterThan(0.03)
   await expect(page.locator('.mode')).toHaveText('Approximate seek')
   await expect(button(page, 'Contact sheet')).toBeDisabled()
+  await button(page, 'Go to').click()
+  await expect(page.getByText(locales.en.jumpUnverified)).toBeVisible()
+  await page.getByLabel('Frame number').fill('145')
+  await button(page, 'Go to frame').click()
+  await expect(page.locator('video')).toHaveJSProperty('currentTime', 6)
+  await expect(page.locator('.counter')).toContainText('≈145')
   const json = await report(page)
   expect(json.position.mode).toBe('approximate')
   expect(json.position.frame).toBeUndefined()
@@ -426,4 +445,131 @@ test('no late sample load can replace a local file', async ({ page }) => {
   await expect(page.locator('h1')).toHaveText('Ember-Lake.jpg')
   await expect(page.locator('.sample')).toHaveCount(0)
   await expect(page.locator('video')).toHaveCount(0)
+})
+
+test('frame and timecode jumps pause playback offline and only report verified positions', async ({
+  page,
+  context,
+}) => {
+  await start(page)
+  await expect(page.locator('.mode.precise')).toBeVisible()
+  const requests: string[] = []
+  page.on('request', (req) => {
+    if (/^https?:/.test(req.url())) requests.push(req.url())
+  })
+  await context.setOffline(true)
+  const frame = page.getByRole('textbox', { name: 'Frame number' })
+  const time = page.getByRole('textbox', { name: 'Timecode' })
+  const trigger = button(page, 'Go to')
+  const position = async (n: number, clock: string) => {
+    await expect(page.locator('.mode.precise')).toBeVisible()
+    await expect(page.locator('.counter')).toHaveText('Frame ' + n + ' / 288')
+    await expect(page.locator('.clock')).toContainText(clock)
+    await expect(page.locator('video')).toHaveJSProperty('paused', true)
+  }
+  await button(page, 'Play').click()
+  await expect(page.locator('.mode.approximate')).toBeVisible()
+  await page.keyboard.press('g')
+  await expect(frame).toBeFocused()
+  await frame.fill('145')
+  await frame.press('Enter')
+  await position(145, '00:06.000')
+  await expect(trigger).toBeFocused()
+  const json = await report(page)
+  expect(json.position).toEqual({ mode: 'precise', frame: 145, seconds: 6 })
+  expect(json.redacted).toBe(true)
+  expect(json.metadata).toEqual([])
+  expect(JSON.stringify(json)).not.toContain('Ember-Lake')
+
+  await page.getByRole('slider', { name: 'Timeline' }).focus()
+  await page.keyboard.press('Shift+g')
+  await expect(time).toBeFocused()
+  await time.fill('00:00.083')
+  await time.press('ArrowLeft')
+  await position(145, '00:06.000')
+  await time.press('Enter')
+  await position(3, '00:00.083')
+  await page.keyboard.press('ArrowRight')
+  await position(4, '00:00.125')
+
+  await trigger.click()
+  await frame.fill('288')
+  await button(page, 'Go to frame').click()
+  await position(288, '00:11.958')
+  await expect(button(page, 'Next frame')).toBeDisabled()
+  await trigger.click()
+  await time.fill('0')
+  await button(page, 'Go to timecode').click()
+  await position(1, '00:00.000')
+  await expect(button(page, 'Previous frame')).toBeDisabled()
+  await page.keyboard.press('Shift+g')
+  await time.fill('00:00:12.000')
+  await time.press('Enter')
+  await position(288, '00:11.958')
+  expect(requests).toEqual([])
+})
+
+test('invalid input and Escape preserve playback position, file replacement clears the editor', async ({
+  page,
+}) => {
+  await start(page)
+  const frame = page.getByRole('textbox', { name: 'Frame number' })
+  const time = page.getByRole('textbox', { name: 'Timecode' })
+  await button(page, 'Go to').click()
+  for (const value of ['0', '289', '12.5', '-1']) {
+    await frame.fill(value)
+    await frame.press('Enter')
+    await expect(frame).toHaveAttribute('aria-invalid', 'true')
+    await expect(page.getByRole('alert')).toHaveText(locales.en.jumpFrameRange.replace('{max}', '288'))
+  }
+  await time.fill('00:60')
+  await time.press('Enter')
+  await expect(page.getByRole('alert')).toHaveText(locales.en.jumpTimeFormat)
+  await time.fill('12.001')
+  await time.press('Enter')
+  await expect(page.getByRole('alert')).toHaveText(
+    locales.en.jumpTimeRange.replace('{end}', '00:12.000'),
+  )
+  await time.press('Escape')
+  await expect(button(page, 'Go to')).toBeFocused()
+  await expect(page.locator('.counter')).toHaveText('Frame 1 / 288')
+  await page.keyboard.press('g')
+  await frame.fill('102')
+  await input(page).setInputFiles(photo)
+  await expect(page.locator('.viewport')).toBeVisible()
+  await expect(button(page, 'Go to')).toHaveCount(0)
+  await input(page).setInputFiles(sample)
+  await expect(page.locator('.mode.precise')).toBeVisible()
+  await expect(page.locator('.counter')).toHaveText('Frame 1 / 288')
+  await expect(frame).toHaveCount(0)
+  await button(page, 'Go to').click()
+  await expect(frame).toHaveValue('')
+})
+
+test('replacing the video immediately after a jump starts a fresh inspection', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await start(page)
+  await expect(page.locator('.mode.precise')).toBeVisible()
+  await page.getByRole('checkbox').uncheck()
+  const replacement = await page.evaluateHandle(async () => {
+    const blob = await (await fetch('./samples/Ember-Lake.mp4')).blob()
+    const data = new DataTransfer()
+    data.items.add(new File([blob], 'replacement.mp4', { type: 'video/mp4' }))
+    return data
+  })
+  await page.keyboard.press('g')
+  const frame = page.getByRole('textbox', { name: 'Frame number' })
+  await frame.fill('288')
+  await frame.press('Enter')
+  // Drop before waiting for the old video's asynchronous frame verification.
+  await page.dispatchEvent('body', 'drop', { dataTransfer: replacement })
+  await expect(page.locator('h1')).toHaveText('replacement.mp4')
+  await expect(page.locator('.mode.precise')).toBeVisible()
+  await expect(page.locator('.counter')).toHaveText('Frame 1 / 288')
+  await expect(page.getByRole('checkbox')).toBeChecked()
+  const json = await report(page)
+  expect(json.position).toEqual({ mode: 'precise', seconds: 0, frame: 1 })
+  expect(json.redacted).toBe(true)
+  expect(errors).toEqual([])
 })

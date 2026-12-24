@@ -24,6 +24,8 @@ import {
 } from './analysis/model.ts'
 import { spectrum } from './analysis/signal.ts'
 import { contactSheet, decodeTime, matchesFrame } from './analysis/sheet.ts'
+import { Jump } from './Jump.tsx'
+import { frameLimit, type JumpUnit } from './analysis/jump.ts'
 import { SignalView } from './SignalView.tsx'
 import { fullScreen, type ViewProps } from './Photo.tsx'
 
@@ -33,8 +35,11 @@ function Filmstrip({ media, onReady }: { media: Inspection; onReady: (ready: boo
     const c = strip.current!.getContext('2d')!
     let canceled = false
     async function render() {
-      if (!media.video || !media.times || !(await media.video.canDecode()) || canceled) return
-      onReady(true)
+      if (!media.video || !media.times) return
+      const supported = await media.video.canDecode().catch(() => false)
+      if (canceled) return
+      onReady(supported)
+      if (!supported) return
       const sink = new CanvasSink(media.video, { width: 160, height: 90, fit: 'cover' })
       const count = 12
       const times = Array.from({ length: count }, (_, i) => (media.duration * i) / count)
@@ -74,7 +79,9 @@ export function Player({
   const [failed, setFailed] = useState(false)
   const [scrubbing, setScrubbing] = useState(false)
   const [ready, setReady] = useState(false)
-  const [canMakeSheet, setCanMakeSheet] = useState(false)
+  const [jump, setJump] = useState<JumpUnit>()
+  const trigger = useRef<HTMLButtonElement>(null)
+  const [canDecode, setCanDecode] = useState<boolean>()
   const [completed, setCompleted] = useState<number | null>(null)
   const job = useRef<AbortController | null>(null)
   useEffect(() => () => job.current?.abort(), [media])
@@ -127,7 +134,7 @@ export function Player({
     let id = 0,
       last = -Infinity
     function tick(now = 0) {
-      if (element.current && now - last >= 32) {
+      if (element.current && !element.current.paused && now - last >= 32) {
         last = now
         setTime(Math.min(duration, element.current.currentTime))
       }
@@ -137,6 +144,10 @@ export function Player({
     return () => cancelAnimationFrame(id)
   }, [playing, duration])
 
+  function syncBrowserTime(el: HTMLVideoElement) {
+    // The browser can constrain an unindexed seek to the first playable time.
+    if (video && !times && el.paused && !el.seeking) setTime(Math.min(duration, el.currentTime))
+  }
   function seek(value: number) {
     const next = Math.min(duration, Math.max(0, value))
     const el = element.current!
@@ -145,6 +156,15 @@ export function Player({
     setPlaying(false)
     if (!times || indexAt(times, next) !== exact) setExact(null)
     setTime(next)
+  }
+  function openJump(unit: JumpUnit) {
+    const target = frameLimit(media) ? unit : 'time'
+    if (jump) box.current?.querySelector<HTMLInputElement>('#jump-' + target)?.focus()
+    else setJump(target)
+  }
+  function closeJump() {
+    setJump(undefined)
+    trigger.current?.focus({ preventScroll: true })
   }
   function step(delta: number) {
     if (times && index !== null) seek(times[Math.min(times.length - 1, Math.max(0, index + delta))])
@@ -162,20 +182,30 @@ export function Player({
     else if (precise) el.currentTime = shownTime
     setExact(null)
     void el.play().catch((e) => {
-      if (e.name !== 'AbortError') notify('playError')
+      if (element.current === el && e.name !== 'AbortError') notify('playError')
     })
   }
   useEffect(() => {
     function handle(e: KeyboardEvent) {
       if (
+        e.isComposing ||
+        e.defaultPrevented ||
         e.ctrlKey ||
         e.altKey ||
         e.metaKey ||
-        e.target instanceof HTMLInputElement ||
+        (e.target instanceof HTMLInputElement &&
+          e.target.type !== 'range' &&
+          e.target.type !== 'checkbox') ||
         e.target instanceof HTMLSelectElement ||
         document.querySelector('dialog[open]')
       )
         return
+      if (video && e.key.toLowerCase() === 'g') {
+        e.preventDefault()
+        openJump(e.shiftKey ? 'time' : 'frame')
+        return
+      }
+      if (e.target instanceof HTMLInputElement) return
       if (
         e.code === 'Space' &&
         !(
@@ -266,14 +296,21 @@ export function Player({
           src={url}
           playsInline
           muted={muted}
-          onLoadedData={() => setReady(true)}
+          onLoadedData={(e) => {
+            setReady(true)
+            syncBrowserTime(e.currentTarget)
+          }}
+          onSeeked={(e) => syncBrowserTime(e.currentTarget)}
           onError={() => setFailed(true)}
-          onPlay={() => {
+          onPlay={(e) => {
+            if (e.currentTarget.paused) return
             setPlaying(true)
             setExact(null)
           }}
           onPause={() => setPlaying(false)}
-          onEnded={() => setTime(duration)}
+          onEnded={(e) => {
+            if (e.currentTarget.ended) setTime(duration)
+          }}
         />
         {video && <canvas hidden={!precise} ref={canvas} aria-label={t(mode)} role="img" />}
         {failed && !precise && <p>{t('playError')}</p>}
@@ -326,6 +363,20 @@ export function Player({
           {timecode(shownTime)}
           <span> / {timecode(duration)}</span>
         </div>
+        {video && (
+          <button
+            className="jump-toggle"
+            ref={trigger}
+            aria-label={t('jump')}
+            title={t('jumpKeys')}
+            aria-keyshortcuts="G Shift+G"
+            aria-expanded={!!jump}
+            aria-controls={jump ? 'jump' : undefined}
+            onClick={() => (jump ? closeJump() : openJump('frame'))}
+          >
+            {t('jump')} <kbd aria-hidden="true">G</kbd>
+          </button>
+        )}
         <label className="select end speed">
           {speed}×<ChevronDown />
           <select
@@ -362,6 +413,9 @@ export function Player({
           <Maximize />
         </button>
       </div>
+      {video && jump && (
+        <Jump media={media} initial={jump} t={t} canDecode={canDecode} close={closeJump} seek={seek} />
+      )}
       <div className="timeline">
         <div className="ruler">
           {timescale.map((x, i) => (
@@ -369,7 +423,7 @@ export function Player({
           ))}
         </div>
         <div className="track">
-          {video ? <Filmstrip media={media} onReady={setCanMakeSheet} /> : <div className="rail" />}
+          {video ? <Filmstrip media={media} onReady={setCanDecode} /> : <div className="rail" />}
           <div className="playhead" style={{ left: (100 * shownTime) / duration + '%' }} />
           {range}
         </div>
@@ -383,7 +437,7 @@ export function Player({
                 {index + 1} <i>/ {times.length}</i>
               </span>
             )}
-            <span className={'mode ' + mode} title={t('seekInfo')}>
+            <span className={'mode ' + mode} title={t('seekInfo')} aria-live="polite">
               <Crosshair />
               {t(mode)}
             </span>
@@ -396,9 +450,9 @@ export function Player({
             <button
               className="save"
               aria-label={sheetLabel}
-              title={canMakeSheet ? sheetLabel : t('sheetUnavailable')}
+              title={canDecode ? sheetLabel : t('sheetUnavailable')}
               onClick={exportSheet}
-              disabled={!canMakeSheet}
+              disabled={!canDecode}
             >
               {completed === null ? <Grid2X2 /> : <X />}
               {completed === null ? sheetLabel : completed + ' / ' + Math.min(12, times!.length)}

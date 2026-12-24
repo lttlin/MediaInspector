@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
+import { locales } from '../src/i18n.ts'
 import { silentWave } from './fixtures.ts'
 
 const available = spawnSync('ffmpeg', ['-version'], { stdio: 'ignore' }).status === 0
@@ -54,6 +55,20 @@ test('VFR WebM steps over variable intervals by packet time', async ({ page }, i
   }
   await page.getByRole('button', { name: 'Previous frame' }).click()
   await expect(page.locator('.clock')).toContainText('00:00.167')
+  // The long interval [0.167, 0.417) still belongs to frame 3.
+  for (const [field, value, n, pts] of [
+    ['Frame number', '4', 4, 0.417],
+    ['Timecode', '00:00.166', 2, 0.042],
+    ['Timecode', '0.416', 3, 0.167],
+  ] as const) {
+    await page.getByRole('button', { name: 'Go to', exact: true }).click()
+    const control = page.getByRole('textbox', { name: field })
+    await control.fill(value)
+    await control.press('Enter')
+    await expect(page.locator('.mode.precise')).toBeVisible()
+    await expect(page.locator('.counter')).toHaveText('Frame ' + n + ' / 4')
+    await expect(page.locator('video')).toHaveJSProperty('currentTime', pts)
+  }
   const pending = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Contact sheet' }).click()
   const png = await readFile(await (await pending).path())
@@ -112,4 +127,56 @@ test('MP4 with an audio stream exposes both codecs and mute control', async ({ p
   await expect(page.locator('aside')).toContainText('H.264')
   await page.getByRole('button', { name: 'Mute', exact: true }).click()
   await expect(page.locator('video')).toHaveJSProperty('muted', true)
+})
+
+test('nonzero start without an index supports estimates and time-only seeking when fps is unknown', async ({
+  page,
+}, info) => {
+  await page.goto('/')
+  for (const rate of [24, 0.5]) {
+    const file = info.outputPath('offset-' + rate + '.webm')
+    convert(file, [
+      '-i',
+      'public/samples/Ember-Lake.mp4',
+      '-an',
+      '-frames:v',
+      '4',
+      '-vf',
+      'scale=160:90,fps=' + rate,
+      '-output_ts_offset',
+      '2',
+      '-c:v',
+      'libvpx-vp9',
+    ])
+    await page.locator('input[type=file]').setInputFiles(file)
+    await expect(page.locator('h1')).toHaveText('offset-' + rate + '.webm')
+    await expect(page.locator('.clock')).toContainText('00:02.000')
+    await page.getByRole('button', { name: 'Go to', exact: true }).click()
+    const frame = page.getByRole('textbox', { name: 'Frame number' })
+    const time = page.getByRole('textbox', { name: 'Timecode' })
+    if (rate === 24) {
+      await expect(page.getByText(locales.en.jumpEstimate)).toBeVisible()
+      await frame.fill('3')
+      await frame.press('Enter')
+      await expect(page.locator('.clock')).toContainText('00:02.084')
+    } else {
+      await expect(page.getByText(locales.en.jumpNoRate)).toBeVisible()
+      await expect(frame).toBeDisabled()
+      await expect(time).toBeFocused()
+      await time.fill('5')
+      await time.press('Enter')
+      await expect(page.locator('.clock')).toContainText('00:05.000')
+    }
+    await expect(page.locator('.mode.approximate')).toBeVisible()
+    await expect(page.locator('.counter')).toHaveCount(0)
+    await page.getByRole('button', { name: 'JSON', exact: true }).click()
+    const data = JSON.parse(await page.locator('pre').innerText())
+    expect(data.position.mode).toBe('approximate')
+    expect(data.position.frame).toBeUndefined()
+    // Browser seeks to the first playable timestamp if the requested time is earlier.
+    await page.keyboard.press('Shift+g')
+    await time.fill('0.1')
+    await time.press('Enter')
+    await expect(page.locator('.clock')).toContainText('00:02.000')
+  }
 })

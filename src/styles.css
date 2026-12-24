@@ -1118,3 +1118,128 @@ dialog p,
   padding: 5px;
   border-radius: 4px;
 }
+
+.jump-toggle {
+  margin-left: 10px;
+  padding: 5px 8px;
+  gap: 7px;
+  background: #232428;
+  border: 1px solid #3b3d43;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.jump-toggle kbd {
+  font: 11px var(--mono);
+  color: var(--muted);
+  padding: 1px 4px;
+  border-radius: 4px;
+  border: 1px solid #46494f;
+}
+.jump-toggle[aria-expanded='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.jump {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: end;
+  gap: 10px 22px;
+  margin: 0 22px 18px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.jump form {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 10px;
+}
+.jump label {
+  white-space: nowrap;
+}
+.jump-entry {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  background: #131416;
+  border: 1px solid #3b3d43;
+  border-radius: 6px;
+}
+.jump-entry:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px #ff774825;
+}
+.jump-entry input {
+  min-width: 0;
+  width: 100%;
+  padding: 9px 0 9px 10px;
+  font: 13px var(--mono);
+  background: none;
+  color: #f2f2f3;
+  border: 0;
+  outline: none;
+}
+.jump-entry input::placeholder {
+  color: #91949d;
+}
+.jump-entry button {
+  width: 34px;
+  height: 32px;
+  flex-shrink: 0;
+}
+.jump-entry button:hover,
+.jump-entry:focus-within button {
+  color: var(--accent);
+}
+.jump-entry svg {
+  width: 16px;
+}
+.jump p {
+  grid-column: 1/-1;
+  line-height: 1.5;
+}
+.jump [role='alert'] {
+  color: #ffab89;
+}
+@media (max-width: 1140px) {
+  .jump {
+    gap: 10px 12px;
+    margin-inline: 16px;
+  }
+  .jump-toggle {
+    margin-left: 6px;
+  }
+}
+@media (max-width: 1140px) and (min-width: 921px), (max-width: 680px) {
+  .jump form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+}
+@media (max-width: 640px) {
+  .jump-toggle kbd {
+    display: none;
+  }
+  .jump-toggle {
+    padding: 5px 6px;
+    margin-left: 5px;
+  }
+  .jump {
+    margin-inline: 13px;
+    gap: 8px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) auto;
+  }
+  .jump label {
+    white-space: normal;
+  }
+  .jump-entry input {
+    padding-left: 7px;
+    font-size: 12px;
+  }
+  .jump-entry button,
+  .jump .icon {
+    width: 28px;
+  }
+}

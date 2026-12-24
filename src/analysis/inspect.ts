@@ -245,6 +245,8 @@ async function inspectTracks(
   signal.throwIfAborted()
   if (video) {
     media.video = video
+    // The primary video may start after zero. Only use this offset for estimates.
+    if (packet.timestamp > 0 && packet.timestamp < duration) media.videoStart = packet.timestamp
     const width = (media.width = await video.getDisplayWidth())
     const height = (media.height = await video.getDisplayHeight())
     const stats = await video.computePacketStats(240, { metadataOnly: true }).catch(() => null)
