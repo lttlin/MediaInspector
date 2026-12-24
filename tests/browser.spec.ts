@@ -53,7 +53,7 @@ for (const [preferences, fallback, expected] of [
     )
     await start(page)
     await expect(page.locator('html')).toHaveAttribute('lang', expected)
-    await expect(langSelect(page)).toHaveValue(expected)
+    await expect(langSelect(page)).toHaveValue('auto')
     await expect(button(page, locales[expected].open)).toBeVisible()
     expect(await page.evaluate(() => localStorage.length)).toBe(0)
   })
@@ -87,6 +87,9 @@ test('six languages preserve current frame, playback speed, selected tab and fit
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('lang', 'es')
   await expect(button(page, 'Abrir archivo')).toBeVisible()
+  await langSelect(page).selectOption('auto')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  expect(await page.evaluate(() => localStorage.getItem('mediainspector.language'))).toBeNull()
 })
 
 test('timeline, playback, real frame export, metadata and JSON download', async ({ page }) => {

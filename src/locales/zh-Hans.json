@@ -1,6 +1,7 @@
 {
   "local": "仅本地处理",
   "language": "语言",
+  "autoLanguage": "跟随浏览器",
   "help": "帮助与隐私",
   "open": "打开文件",
   "omitTags": "报告中隐藏文件名和元数据",

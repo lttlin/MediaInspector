@@ -17,7 +17,8 @@ import {
   FileWarning,
 } from 'lucide-react'
 import {
-  initialLanguage,
+  browserLanguage,
+  initialPreference,
   languageNames,
   preference,
   translator,
@@ -90,7 +91,9 @@ function Help({ t, open, close }: { t: Translate; open: OpenSample; close: () =>
   )
 }
 export function App() {
-  const [lang, setLang] = useState<Lang>(initialLanguage)
+  const [choice, setChoice] = useState(initialPreference)
+  const [automatic, setAutomatic] = useState(browserLanguage)
+  const lang = choice === 'auto' ? automatic : choice
   const t = translator(lang)
   const [session, setSession] = useState<Session>()
   const [loading, setLoading] = useState(true)
@@ -106,6 +109,11 @@ export function App() {
   const media = session?.data
   const FileIcon = media?.kind === 'video' ? FileVideo : media?.kind === 'image' ? FileImage : FileAudio
 
+  useEffect(() => {
+    const refresh = () => setAutomatic(browserLanguage())
+    window.addEventListener('languagechange', refresh)
+    return () => window.removeEventListener('languagechange', refresh)
+  }, [])
   useEffect(() => {
     document.documentElement.lang = lang
   }, [lang])
@@ -196,10 +204,11 @@ export function App() {
       window.removeEventListener('drop', drop)
     }
   }, [open])
-  function choose(lang: Lang) {
-    setLang(lang)
+  function choose(next: Lang | 'auto') {
+    setChoice(next)
     try {
-      localStorage.setItem(preference, lang)
+      if (next === 'auto') localStorage.removeItem(preference)
+      else localStorage.setItem(preference, next)
     } catch {
       setNotice('actionError')
     }
@@ -230,10 +239,13 @@ export function App() {
               <span>{languageNames[lang]}</span>
               <ChevronDown />
               <select
-                value={lang}
+                value={choice}
                 aria-label={t('language')}
-                onChange={(e) => choose(e.target.value as Lang)}
+                onChange={(e) => choose(e.target.value as Lang | 'auto')}
               >
+                <option value="auto">
+                  {t('autoLanguage')} · {languageNames[automatic]}
+                </option>
                 {Object.entries(languageNames).map(([id, name]) => (
                   <option key={id} value={id} lang={id}>
                     {name}

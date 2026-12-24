@@ -1,6 +1,7 @@
 {
   "local": "Local only",
   "language": "Language",
+  "autoLanguage": "Follow browser",
   "help": "Help & privacy",
   "open": "Open file",
   "omitTags": "Omit filename and tags from report",

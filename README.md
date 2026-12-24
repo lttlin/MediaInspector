@@ -51,6 +51,8 @@ Reports use the `MediaInspector/1` schema, with stable field IDs, values, units 
 
 English, 简体中文, 繁體中文, 日本語, 한국어 and Español are included. The first visit tries `navigator.languages` in order, then `navigator.language`, falling back to English. Chinese scripts take precedence over region. The globe menu stores a manual selection and changes the document language without resetting the workspace.
 
+Choose **Follow browser** to clear the saved language. Browser language changes then update the interface in place, keeping the open file, playhead and report privacy settings.
+
 Each locale has its own [JSON dictionary](src/locales). Use [en.json](src/locales/en.json) for keys and English fallback strings. Keep machine IDs unchanged. Include translated accessible labels, errors and empty states when adding a control. Use synthetic fixtures and remove personal tags from any contributed examples.
 
 ## Test and reproduce

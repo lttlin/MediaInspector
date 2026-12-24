@@ -41,15 +41,16 @@ export function resolveLanguage(
   }
   return 'en'
 }
-export function initialLanguage() {
-  let chosen
+export function initialPreference(): Lang | 'auto' {
   try {
-    chosen = localStorage.getItem(preference)
+    const chosen = localStorage.getItem(preference)
+    if (chosen && Object.hasOwn(locales, chosen)) return chosen as Lang
   } catch {
     /* Private contexts may disable storage. */
   }
-  return resolveLanguage(navigator.languages ?? [], navigator.language, chosen)
+  return 'auto'
 }
+export const browserLanguage = () => resolveLanguage(navigator.languages ?? [], navigator.language)
 export const translator = (lang: Lang): Translate => {
   const bundle: Partial<Record<Key, string>> = locales[lang]
   return (key) => bundle[key] || en[key]

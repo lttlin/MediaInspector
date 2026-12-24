@@ -1,6 +1,7 @@
 {
   "local": "Solo en local",
   "language": "Idioma",
+  "autoLanguage": "Usar idioma del navegador",
   "help": "Ayuda y privacidad",
   "open": "Abrir archivo",
   "omitTags": "Omitir nombre y etiquetas del informe",

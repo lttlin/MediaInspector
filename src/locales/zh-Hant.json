@@ -1,6 +1,7 @@
 {
   "local": "僅在本機處理",
   "language": "語言",
+  "autoLanguage": "跟隨瀏覽器",
   "help": "說明與隱私",
   "open": "開啟檔案",
   "omitTags": "報告中隱藏檔名和中繼資料",
