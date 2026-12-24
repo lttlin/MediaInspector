@@ -3,6 +3,7 @@
   "language": "Language",
   "help": "Help & privacy",
   "open": "Open file",
+  "omitTags": "Omit filename and tags from report",
   "export": "Export report",
   "close": "Close",
   "clear": "Close file",

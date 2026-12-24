@@ -3,6 +3,7 @@
   "language": "语言",
   "help": "帮助与隐私",
   "open": "打开文件",
+  "omitTags": "报告中隐藏文件名和元数据",
   "export": "导出报告",
   "close": "关闭",
   "clear": "关闭文件",

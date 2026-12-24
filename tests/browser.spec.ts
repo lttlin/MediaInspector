@@ -15,7 +15,9 @@ async function report(page: Page) {
   await page.locator('.export').click()
   const file = await pending
   expect(file.suggestedFilename()).toMatch(/\.report\.json$/)
-  return JSON.parse(await readFile(await file.path(), 'utf8'))
+  const data = JSON.parse(await readFile(await file.path(), 'utf8'))
+  if (data.redacted) expect(file.suggestedFilename()).toBe('MediaInspector.report.json')
+  return data
 }
 async function start(page: Page) {
   await page.goto('/')
@@ -286,11 +288,21 @@ test('selected EXIF tags survive re-labeling and JSON export', async ({ page }) 
   await expect(page.locator('.metabody')).toContainText('Field Lab')
   await langSelect(page).selectOption('zh-Hant')
   await expect(page.locator('.metabody')).toContainText('製造商')
+  const privacy = page.getByRole('checkbox', { name: locales['zh-Hant'].omitTags })
+  await expect(privacy).toBeChecked()
+  const redacted = await report(page)
+  expect(redacted.redacted).toBe(true)
+  expect(redacted.metadata).toEqual([])
+  expect(JSON.stringify(redacted)).not.toMatch(/camera\.jpg|Field Lab/)
+  await privacy.uncheck()
   expect((await report(page)).metadata).toContainEqual({
     id: 'make',
     status: 'measured',
     value: 'Field Lab',
   })
+  await input(page).setInputFiles(photo)
+  await expect(page.locator('h1')).toHaveText('Ember-Lake.jpg')
+  await expect(privacy).toBeChecked()
 })
 
 test('clipboard, clear state and localized errors remain usable in every language', async ({
@@ -304,6 +316,8 @@ test('clipboard, clear state and localized errors remain usable in every languag
   await expect(page.getByRole('status')).toHaveText('Report copied')
   const saved = JSON.parse(await page.evaluate(() => navigator.clipboard.readText()))
   expect(saved.kind).toBe('video')
+  expect(saved.redacted).toBe(true)
+  expect(JSON.stringify(saved)).not.toContain('Ember-Lake.mp4')
   expect(saved.position.frame).toBe(1)
   for (const [id, strings] of Object.entries(locales)) {
     await langSelect(page).selectOption(id)

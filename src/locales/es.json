@@ -3,6 +3,7 @@
   "language": "Idioma",
   "help": "Ayuda y privacidad",
   "open": "Abrir archivo",
+  "omitTags": "Omitir nombre y etiquetas del informe",
   "export": "Exportar informe",
   "close": "Cerrar",
   "clear": "Cerrar archivo",

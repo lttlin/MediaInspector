@@ -533,6 +533,25 @@ input[type='range'] {
   color: white;
   background: none;
 }
+.report-privacy {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  min-height: 44px;
+  border-bottom: 1px solid var(--line);
+  padding: 9px clamp(15px, 2vw, 21px);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--muted);
+  cursor: pointer;
+}
+.report-privacy input {
+  accent-color: var(--accent);
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  flex: none;
+}
 .copy {
   margin-left: auto;
   margin-right: -7px;

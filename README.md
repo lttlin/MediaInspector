@@ -41,6 +41,8 @@ Supported containers can hold codecs your browser cannot play. Playback, image d
 
 ## Privacy and reports
 
+By default, JSON preview, clipboard copy and export all omit the file name and metadata block. The download uses a generic name. Clear **Omit filename and tags from report** to include them for the current file. Opening a different file resets this control. Technical measurements such as size and duration remain visible. The toggle only affects the report, not screenshots or saved frames.
+
 The application reads local File objects in the tab. It requests the app and its own samples from the local server. Once loaded, user-file analysis and export work with the network disabled. There are no analytics, external fonts, URL imports or playlist fetching. Switching or closing a file revokes its object URL and disposes the media input. Only an explicit language preference is kept in local storage.
 
 Reports use the `MediaInspector/1` schema, with stable field IDs, values, units where applicable, source status, selected tags and the current inspection position when relevant. They omit media bytes, embedded pictures, GPS fields and file paths. **Review the filename, free-text tags and dates before sharing.** Downloads and clipboard copies stay under your control.

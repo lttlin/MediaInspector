@@ -3,11 +3,19 @@ import { AudioLines, ChevronDown, Copy, File, Film, Image, Info, Tags, Volume2 }
 import { display, type Field, type Inspection } from './analysis/model.ts'
 import type { Translate, Key, Lang } from './i18n.ts'
 
-type Props = { t: Translate; media: Inspection; lang: Lang; json: string; notify: (key: Key) => void }
+type Props = {
+  t: Translate
+  media: Inspection
+  lang: Lang
+  json: string
+  notify: (key: Key) => void
+  redact: boolean
+  setRedact: (on: boolean) => void
+}
 const icons = { file: File, video: Film, audio: Volume2, image: Image, channelOne: AudioLines }
 const tabs = ['overview', 'metadata', 'json'] as const
 const signs = { measured: '', inferred: '≈', unavailable: '—' }
-export function Inspector({ media, t, json, lang, notify }: Props) {
+export function Inspector({ media, t, json, lang, notify, redact, setRedact }: Props) {
   const [active, setActive] = useState<(typeof tabs)[number]>('overview')
   const copy = async () => {
     try {
@@ -56,6 +64,10 @@ export function Inspector({ media, t, json, lang, notify }: Props) {
           <Copy />
         </button>
       </div>
+      <label className="report-privacy">
+        <input type="checkbox" checked={redact} onChange={(e) => setRedact(e.currentTarget.checked)} />
+        {t('omitTags')}
+      </label>
       <div key={active} className="tabbody">
         {active === 'json' ? (
           <pre tabIndex={0}>{json}</pre>

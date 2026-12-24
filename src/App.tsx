@@ -97,6 +97,7 @@ export function App() {
   const [error, setError] = useState<Key>()
   const [notice, setNotice] = useState<Key>()
   const [help, setHelp] = useState(false)
+  const [redact, setRedact] = useState(true)
   const [drag, setDrag] = useState(false)
   const [position, setPosition] = useState<Position>()
   const picker = useRef<HTMLInputElement>(null)
@@ -116,6 +117,7 @@ export function App() {
   const reset = useCallback(() => {
     task.current?.abort()
     setSession(undefined)
+    setRedact(true)
     setError(undefined)
     setLoading(false)
     setPosition(undefined)
@@ -209,7 +211,7 @@ export function App() {
       {t('open')}
     </button>
   )
-  const json = media ? report(media, position, t('sourcesInfo')) : ''
+  const json = media ? report(media, position, t('sourcesInfo'), redact) : ''
   return (
     <>
       <header>
@@ -294,7 +296,7 @@ export function App() {
                   onClick={() =>
                     download(
                       new Blob([json], { type: 'application/json' }),
-                      media.file.name + '.report.json',
+                      redact ? 'MediaInspector.report.json' : media.file.name + '.report.json',
                     )
                   }
                 >
@@ -324,7 +326,15 @@ export function App() {
                   {t('drop')}
                 </button>
               </div>
-              <Inspector t={t} media={media} json={json} lang={lang} notify={setNotice} />
+              <Inspector
+                t={t}
+                media={media}
+                json={json}
+                lang={lang}
+                notify={setNotice}
+                redact={redact}
+                setRedact={setRedact}
+              />
             </div>
           </div>
         ) : (

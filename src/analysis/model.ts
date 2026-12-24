@@ -77,15 +77,26 @@ export type Position = {
   frame?: number
   spectrum?: { channel: 1; window: 'Hann'; samples: 4096; peakHz: number | null }
 }
-export function report(media: Inspection, position?: Position, interpretation?: string) {
+export function report(
+  media: Inspection,
+  position?: Position,
+  interpretation?: string,
+  redact = false,
+) {
   const { kind, sample, groups, metadata, warning } = media
   return JSON.stringify(
     {
       schema: 'MediaInspector/1',
       kind,
       sample,
-      groups,
-      metadata,
+      groups: redact
+        ? groups.map((group) => ({
+            ...group,
+            fields: group.fields.filter((f) => f.id !== 'name'),
+          }))
+        : groups,
+      metadata: redact ? [] : metadata,
+      redacted: redact || undefined,
       warning,
       position,
       interpretation:
