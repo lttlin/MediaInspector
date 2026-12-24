@@ -1,0 +1,12 @@
+node_modules/
+dist/
+output/
+coverage/
+test-results/
+playwright-report/
+.playwright*/
+.cache/
+*.log
+*.tsbuildinfo
+.DS_Store
+.env*

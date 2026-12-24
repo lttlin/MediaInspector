@@ -1,0 +1,67 @@
+# MediaInspector
+
+[简体中文](README.zh-CN.md) · [MIT license](LICENSE)
+
+Inspect a local video, audio file or image in your browser. Check the codec and metadata, compare individual frames, read a waveform or zoom in on pixels. Export your findings as JSON. No account, API key or remote analysis service is required.
+
+![MediaInspector showing the original Ember Lake video, frame timeline and file details](docs/workbench.png)
+
+## Run locally
+
+Use Node.js 22.18+ and npm. The repository includes the sample files.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open [127.0.0.1:4319](http://127.0.0.1:4319/). For the optimized app, stop the dev server, run `npm run build`, then `npm run preview`. Both servers bind to loopback on the same port. Serve the files over HTTP so the browser can load the bundled modules and examples.
+
+## A first inspection
+
+1. The **Ember Lake** sample opens paused. Use the arrow buttons to step through the flock, or drag the timeline. **Save frame** downloads a PNG. The sample menu also opens the JPEG.
+2. Drop one of your files anywhere or choose **Open file** (Ctrl/Cmd + O). Space toggles playback. Left and right arrows step through video frames or seek five seconds in audio when focus is outside the timeline and form controls.
+3. Check **Overview** for grouped properties. **Metadata** shows selected embedded tags and technical identifiers. **JSON** previews the same report you can copy or download. Close the file with ×. The help menu reopens either sample.
+
+| Input | Tools | Formats |
+| --- | --- | --- |
+| Video | Playback speeds, timeline, indexed thumbnails, frame stepping, PNG capture, primary video and audio tracks | MP4, QuickTime, WebM, Matroska, MPEG-TS |
+| Audio | Channel 1 peak envelope, sample peak and RMS, spectrum at the playhead, frequency probe | WAVE, MP3, M4A, AAC/ADTS, FLAC, Ogg with compatible codecs |
+| Images | Fit, native pixels, wheel/button zoom, drag to pan, selected EXIF fields | JPEG, PNG, GIF, WebP, BMP, AVIF |
+
+Supported containers can hold codecs your browser cannot play. Playback, image decoding, clipboard access, full screen and hardware decoding depend on the environment. Some files still yield useful track details without a preview. Empty, unrecognized and damaged files have recovery prompts. The app checks for common truncation cases and does not validate every byte. Animated images use the browser image viewer.
+
+## How to read the results
+
+- **Measured** covers bytes, declared tags, track properties and decoded samples. An embedded date or creator can be changed. Metadata alone cannot establish authenticity.
+- **Inferred** (≈) includes the browser's MIME hint, dimensions-derived ratios, the overall bit rate from file size and duration, the packet count used as a frame count, and the frame rate estimated from up to 240 packets. **Unavailable** (—) becomes `null` in a report.
+- **Exact frame** requires a decoded presentation timestamp within 2 microseconds of the indexed packet timestamp. Paused stepping uses sorted presentation times, including for variable frame rates. The frame number is a one-based index into those times. Indexing stops above 36,000 packets and can be skipped for large estimates, nonzero starts or ambiguous timestamps. Thumbnails require a compatible decoder and index.
+- **Approximate seek** covers playback, scrubbing and missing or mismatched decoding or indexing. Without an index the step size uses the estimated frame rate, falling back to 1/30 second. The PNG filename records the mode. Only verified positions include a frame number in JSON.
+- Standalone audio analysis uses the first decoded channel and a 4,096-sample Hann window. The linear-frequency spectrum displays −100 to 0 dBFS. Point at a frequency to read a bin. A quiet window below the display floor has no reported peak frequency. To bound memory, analysis is skipped above 64 MiB, above 48 million estimated samples across channels, or outside 8–96 kHz. File details remain available.
+
+## Privacy and reports
+
+The application reads local File objects in the tab. It requests the app and its own samples from the local server. Once loaded, user-file analysis and export work with the network disabled. There are no analytics, external fonts, URL imports or playlist fetching. Switching or closing a file revokes its object URL and disposes the media input. Only an explicit language preference is kept in local storage.
+
+Reports use the `MediaInspector/1` schema, with stable field IDs, values, units where applicable, source status, selected tags and the current inspection position when relevant. They omit media bytes, embedded pictures, GPS fields and file paths. **Review the filename, free-text tags and dates before sharing.** Downloads and clipboard copies stay under your control.
+
+## Languages and contributions
+
+English, 简体中文, 繁體中文, 日本語, 한국어 and Español are included. The first visit tries `navigator.languages` in order, then `navigator.language`, falling back to English. Chinese scripts take precedence over region. The globe menu stores a manual selection and changes the document language without resetting the workspace.
+
+Each locale has its own [JSON dictionary](src/locales). Use [en.json](src/locales/en.json) for keys and English fallback strings. Keep machine IDs unchanged. Include translated accessible labels, errors and empty states when adding a control. Use synthetic fixtures and remove personal tags from any contributed examples.
+
+## Test and reproduce
+
+```sh
+npm run format:check
+npm test
+npm run build
+npm run test:browser
+```
+
+The browser suite uses a separate **mediainspector** Playwright project with local Chrome. It reuses the app on port 4319 or builds and starts a preview when the port is free. For Playwright Chromium, install that browser separately and set `MI_BROWSER=chromium`. Codec support varies by build. Six additional tests run when FFmpeg is available with libmp3lame, FLAC, AAC, libopus and libvpx-vp9. These use digital silence and the original sample. Generated fixtures and failure screenshots stay under ignored `output/`.
+
+[The sample script](scripts/sample.mjs) draws seeded mountain ridges, forests, a lookout, water and moving birds. Run `npm run sample` with FFmpeg and libx264 to regenerate the JPEG and the 12-second, 1600 × 900, 24 fps MP4 without an audio track. No external assets are fetched.
+
+The app and original sample are [MIT licensed](LICENSE). Dependencies retain their own licenses. The build writes `dist/third-party-licenses.md`. The unmodified media reader is [Mediabunny](https://github.com/Vanilagy/mediabunny) under MPL-2.0. See the lockfile for the exact package versions.

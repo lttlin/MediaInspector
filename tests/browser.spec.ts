@@ -1,0 +1,340 @@
+import { test, expect, type Page } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+import { createCanvas } from '@napi-rs/canvas'
+import { silentWave } from './fixtures.ts'
+import { locales, type Lang } from '../src/i18n.ts'
+
+const sample = 'public/samples/Ember-Lake.mp4'
+const photo = 'public/samples/Ember-Lake.jpg'
+const input = (page: Page) => page.locator('input[type=file]')
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const langSelect = (page: Page) => page.locator('.lang select')
+const txt = (page: Page) => page.locator('body').innerText()
+async function report(page: Page) {
+  const pending = page.waitForEvent('download')
+  await page.locator('.export').click()
+  const file = await pending
+  expect(file.suggestedFilename()).toMatch(/\.report\.json$/)
+  return JSON.parse(await readFile(await file.path(), 'utf8'))
+}
+async function start(page: Page) {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ember-Lake.mp4')
+}
+async function layout(page: Page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  expect(
+    await page.evaluate(() =>
+      Array.from(document.querySelectorAll('.tabs,.transport,.playerfoot,.titlebar,header .wrap'))
+        .filter((e) => e.scrollWidth > e.clientWidth + 1)
+        .map((e) => e.className),
+    ),
+  ).toEqual([])
+}
+
+for (const [preferences, fallback, expected] of [
+  [['fr-CA', 'zh-Hant-MO', 'en-GB'], 'zh-CN', 'zh-Hant'],
+  [['zh-SG'], 'en', 'zh-Hans'],
+  [['ja-JP', 'en'], 'es', 'ja'],
+  [['ko-KR'], 'en', 'ko'],
+  [['pt-PT', 'es-419'], 'en', 'es'],
+  [['de-DE', 'it'], 'fr', 'en'],
+  [[], 'zh-TW', 'zh-Hant'],
+] as [string[], string, Lang][]) {
+  test('browser matching ' + preferences.join(',') + ' → ' + expected, async ({ page }) => {
+    await page.addInitScript(
+      ({ preferences, fallback }) => {
+        Object.defineProperty(navigator, 'languages', { value: preferences })
+        Object.defineProperty(navigator, 'language', { value: fallback })
+      },
+      { preferences, fallback },
+    )
+    await start(page)
+    await expect(page.locator('html')).toHaveAttribute('lang', expected)
+    await expect(langSelect(page)).toHaveValue(expected)
+    await expect(button(page, locales[expected].open)).toBeVisible()
+    expect(await page.evaluate(() => localStorage.length)).toBe(0)
+  })
+}
+
+test('six languages preserve current frame, playback speed, selected tab and fit small screens', async ({
+  page,
+}) => {
+  await start(page)
+  await button(page, 'Next frame').click()
+  await expect(page.locator('.mode.precise')).toBeVisible()
+  await page.locator('.speed select').selectOption('0.5')
+  await button(page, 'Metadata').click()
+  for (const [id, strings] of Object.entries(locales)) {
+    await langSelect(page).selectOption(id)
+    await expect(page.locator('html')).toHaveAttribute('lang', id)
+    await expect(page.locator('.counter')).toContainText(strings.frame + ' 2')
+    await expect(page.locator('.speed select')).toHaveValue('0.5')
+    await expect(button(page, strings.metadata)).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('.mode')).toHaveText(strings.precise)
+    for (const width of [320, 375, 520, 930, 1400]) {
+      await page.setViewportSize({ width, height: 800 })
+      await layout(page)
+    }
+    await page.setViewportSize({ width: 320, height: 640 })
+    await button(page, strings.help).click()
+    await expect(page.getByRole('dialog')).toContainText(strings.privacyInfo)
+    await layout(page)
+    await page.keyboard.press('Escape')
+  }
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es')
+  await expect(button(page, 'Abrir archivo')).toBeVisible()
+})
+
+test('timeline, playback, real frame export, metadata and JSON download', async ({ page }) => {
+  await start(page)
+  await expect(page.locator('.mode.precise')).toBeVisible()
+  await expect(page.locator('aside')).toContainText('H.264 / AVC')
+  await expect(page.locator('aside')).toContainText('1600 × 900')
+  await button(page, 'Play').click()
+  await expect(page.locator('.mode.approximate')).toBeVisible()
+  await expect
+    .poll(() => page.locator('video').evaluate((v) => (v as HTMLVideoElement).currentTime))
+    .toBeGreaterThan(0.2)
+  await button(page, 'Pause').click()
+  await expect(page.locator('.mode.precise')).toBeVisible()
+  const target = page.getByRole('slider', { name: 'Timeline' })
+  const rect = (await target.boundingBox())!
+  await page.mouse.click(rect.x + rect.width * 0.5, rect.y + rect.height * 0.5)
+  await expect(page.locator('.mode.precise')).toBeVisible()
+  await expect(page.locator('.clock')).toContainText(/00:0[56]/)
+  await button(page, 'Next frame').click()
+  await expect(page.locator('.mode.precise')).toBeVisible()
+  const json = await report(page)
+  expect(json.position.mode).toBe('precise')
+  expect(json.position.frame).toBe(Math.round(json.position.seconds * 24) + 1)
+  expect(json.position.frame).toBeGreaterThan(140)
+  expect(json.groups[0].fields.find((f: { id: string }) => f.id === 'duration').value).toBe(12)
+  await button(page, 'Metadata').click()
+  await expect(page.locator('.metabody')).toContainText('MediaInspector contributors')
+  await button(page, 'JSON').click()
+  expect(JSON.parse(await page.locator('pre').innerText())).toEqual(json)
+  const pending = page.waitForEvent('download')
+  await button(page, 'Save frame').click()
+  const png = await readFile(await (await pending).path())
+  expect(png.toString('ascii', 1, 4)).toBe('PNG')
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1600, 900])
+})
+
+test('without WebCodecs, never label a browser seek as exact', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(window, 'VideoDecoder', { value: undefined }))
+  await start(page)
+  await button(page, 'Next frame').click()
+  await expect
+    .poll(() => page.locator('video').evaluate((v) => (v as HTMLVideoElement).currentTime))
+    .toBeGreaterThan(0.03)
+  await expect(page.locator('.mode')).toHaveText('Approximate seek')
+  const json = await report(page)
+  expect(json.position.mode).toBe('approximate')
+  expect(json.position.frame).toBeUndefined()
+})
+
+test('image zoom, panning, sample switch and raster containers', async ({ page }) => {
+  await start(page)
+  await page.locator('.sample select').selectOption('jpg')
+  await expect(page.locator('aside')).toContainText('JPEG')
+  await button(page, 'Actual pixels').click()
+  await expect(page.locator('.scale')).toHaveText('100%')
+  await button(page, 'Zoom in').click()
+  await expect(page.locator('.scale')).toHaveText('150%')
+  const rect = (await page.locator('.viewport').boundingBox())!
+  await page.mouse.move(rect.x + 70, rect.y + 70)
+  await page.mouse.down()
+  await page.mouse.move(rect.x + 110, rect.y + 130)
+  await page.mouse.up()
+  await expect(page.locator('.viewport img')).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 40, 60)')
+  await langSelect(page).selectOption('ja')
+  await expect(page.locator('.scale')).toHaveText('150%')
+  await button(page, '全体表示').click()
+  await expect(page.locator('.scale')).not.toHaveText('150%')
+  const canvas = createCanvas(18, 12)
+  canvas.getContext('2d').fillRect(1, 1, 2, 3)
+  for (const [format, buffer] of [
+    ['PNG', canvas.toBuffer('image/png')],
+    ['WebP', canvas.toBuffer('image/webp')],
+    ['GIF', canvas.toBuffer('image/gif')],
+  ] as const) {
+    await input(page).setInputFiles({
+      name: format + '.bin',
+      mimeType: 'application/octet-stream',
+      buffer,
+    })
+    await expect(page.locator('h1')).toHaveText(format + '.bin')
+    await expect(page.locator('aside')).toContainText(format)
+    await expect(page.locator('aside')).toContainText('18 × 12')
+  }
+})
+
+test('audio reads real sample count, shows both plots and follows seek', async ({ page }) => {
+  await start(page)
+  await input(page).setInputFiles({
+    name: 'empty-channel.wav',
+    mimeType: 'audio/wav',
+    buffer: silentWave(),
+  })
+  await expect(page.getByRole('img', { name: 'Waveform' })).toBeVisible()
+  await expect(page.getByRole('img', { name: 'Spectrum' })).toBeVisible()
+  await expect(page.locator('aside')).toContainText('16,000 Hz')
+  await expect(page.locator('aside')).toContainText('−∞ dBFS')
+  await page.getByRole('slider', { name: 'Waveform' }).click()
+  await expect(page.locator('.clock')).toContainText(/00:00\.[45]/)
+  const data = await report(page)
+  expect(data.kind).toBe('audio')
+  expect(data.position.spectrum).toEqual({ channel: 1, window: 'Hann', samples: 4096, peakHz: null })
+  await expect(page.locator('.ruler')).toContainText('0.50s')
+  await page.locator('.probe').hover()
+  // Chromium rounds the pointer to a CSS pixel, which can span several FFT bins.
+  const reading = await page.locator('.probe output').innerText()
+  expect(Math.abs(parseFloat(reading) - 4000)).toBeLessThan(16)
+  expect(reading).toContain('≤ −100 dBFS')
+  expect(JSON.stringify(data)).toContain('sampleCount')
+  await page.setViewportSize({ width: 320, height: 640 })
+  await layout(page)
+})
+
+test('failure states, no playlist fetch, recovery and clearing', async ({ page }) => {
+  const remote: string[] = []
+  await page.route('https://**', (r) => {
+    remote.push(r.request().url())
+    return r.abort()
+  })
+  await start(page)
+  for (const [buffer, key] of [
+    [Buffer.alloc(0), 'emptyFile'],
+    [Buffer.from('not media'), 'unsupported'],
+    [Buffer.from('#EXTM3U\n#EXTINF:1,\nhttps://example.invalid/track.ts'), 'unsupported'],
+    [Buffer.from([255, 216, 255, 0]), 'badImage'],
+    [(await readFile(sample)).subarray(0, 128), 'corrupt'],
+  ] as const) {
+    await input(page).setInputFiles({ name: 'broken.mp4', mimeType: 'video/mp4', buffer })
+    await expect(page.getByRole('alert')).toHaveText(locales.en[key])
+    await expect(page.locator('.player')).toHaveCount(0)
+  }
+  expect(remote).toEqual([])
+  await input(page).setInputFiles(photo)
+  await expect(page.locator('.viewport')).toBeVisible()
+  await button(page, 'Close file').click()
+  await expect(page.locator('h1')).toHaveText(locales.en.dropTitle)
+  await button(page, locales.en.sampleMovie).click()
+  await expect(page.locator('.mode.precise')).toBeVisible()
+})
+
+test('file drop, multiple replacements and export work offline without requests or saved file data', async ({
+  page,
+  context,
+}) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await start(page)
+  await expect(page.locator('.mode.precise')).toBeVisible()
+  const requests: string[] = []
+  page.on('request', (r) => {
+    if (/^https?:/.test(r.url())) requests.push(r.method() + ' ' + r.url())
+  })
+  await context.setOffline(true)
+  const data = await page.evaluateHandle(
+    (bytes) => {
+      const dt = new DataTransfer()
+      dt.items.add(new File([new Uint8Array(bytes)], 'private-test.wav', { type: 'audio/wav' }))
+      return dt
+    },
+    [...silentWave(800)],
+  )
+  await page.dispatchEvent('body', 'dragover', { dataTransfer: data })
+  await expect(page.locator('.overlay')).toBeVisible()
+  await page.dispatchEvent('body', 'drop', { dataTransfer: data })
+  await expect(page.locator('h1')).toHaveText('private-test.wav')
+  await input(page).setInputFiles(sample)
+  await expect(page.locator('.mode.precise')).toBeVisible()
+  await input(page).setInputFiles(photo)
+  await expect(page.locator('.viewport')).toBeVisible()
+  const result = await report(page)
+  expect(result.sample).toBe(false)
+  expect(JSON.stringify(result)).not.toMatch(/private-test|base64|blob:|\/Users\//)
+  await button(page, 'Close file').click()
+  expect(await txt(page)).not.toContain('private-test.wav')
+  expect(
+    await page.evaluate(async () => [
+      localStorage.length,
+      sessionStorage.length,
+      (await indexedDB.databases()).length,
+    ]),
+  ).toEqual([0, 0, 0])
+  expect(errors).toEqual([])
+  expect(requests).toEqual([])
+})
+
+test('selected EXIF tags survive re-labeling and JSON export', async ({ page }) => {
+  await start(page)
+  // A tiny synthetic APP1 with one IFD0 Make tag ("Field Lab").
+  const jpeg = await readFile(photo)
+  const app = Buffer.from(
+    'ffe1002a45786966000049492a000800000001000f0102000a0000001a000000000000004669656c64204c616200',
+    'hex',
+  )
+  app.writeUInt16BE(app.length - 2, 2)
+  const buffer = Buffer.concat([jpeg.subarray(0, 2), app, jpeg.subarray(2)])
+  await input(page).setInputFiles({ name: 'camera.jpg', mimeType: 'image/jpeg', buffer })
+  await expect(page.locator('h1')).toHaveText('camera.jpg')
+  await button(page, 'Metadata').click()
+  await expect(page.locator('.metabody')).toContainText('Field Lab')
+  await langSelect(page).selectOption('zh-Hant')
+  await expect(page.locator('.metabody')).toContainText('製造商')
+  expect((await report(page)).metadata).toContainEqual({
+    id: 'make',
+    status: 'measured',
+    value: 'Field Lab',
+  })
+})
+
+test('clipboard, clear state and localized errors remain usable in every language', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await start(page)
+  await expect(page.locator('.mode.precise')).toBeVisible()
+  await button(page, 'Copy JSON report').click()
+  await expect(page.getByRole('status')).toHaveText('Report copied')
+  const saved = JSON.parse(await page.evaluate(() => navigator.clipboard.readText()))
+  expect(saved.kind).toBe('video')
+  expect(saved.position.frame).toBe(1)
+  for (const [id, strings] of Object.entries(locales)) {
+    await langSelect(page).selectOption(id)
+    await input(page).setInputFiles({
+      name: 'empty.mp4',
+      mimeType: 'video/mp4',
+      buffer: Buffer.alloc(0),
+    })
+    await expect(page.getByRole('alert')).toHaveText(strings.emptyFile)
+    await button(page, strings.sampleStill).click()
+    await expect(page.locator('h1')).toHaveText('Ember-Lake.jpg')
+    await expect(button(page, strings.zoomIn)).toBeVisible()
+    await button(page, strings.clear).click()
+    await expect(page.locator('h1')).toHaveText(strings.dropTitle)
+  }
+})
+
+test('no late sample load can replace a local file', async ({ page }) => {
+  let release!: () => void
+  const paused = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/samples/*.mp4', async (route) => {
+    await paused
+    await route.continue()
+  })
+  await page.goto('/', { waitUntil: 'domcontentloaded' })
+  await expect(page.getByRole('status')).toHaveText('Reading on this device…')
+  await input(page).setInputFiles(photo)
+  release()
+  await expect(page.locator('h1')).toHaveText('Ember-Lake.jpg')
+  await expect(page.locator('.sample')).toHaveCount(0)
+  await expect(page.locator('video')).toHaveCount(0)
+})
