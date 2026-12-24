@@ -1,5 +1,7 @@
 # MediaInspector
 
+**[Live demo ↗](https://lttlin.github.io/MediaInspector/)** · [Quick guide](https://lttlin.github.io/tools/mediainspector/) · [All tools](https://lttlin.github.io/)
+
 [简体中文](README.zh-CN.md) · [MIT license](LICENSE)
 
 Inspect a local video, audio file or image in your browser. Check the codec and metadata, compare individual frames, read a waveform or zoom in on pixels. Export your findings as JSON. No account, API key or remote analysis service is required.

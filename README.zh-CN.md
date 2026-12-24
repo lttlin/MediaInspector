@@ -1,5 +1,7 @@
 # MediaInspector
 
+**[在线试用 ↗](https://lttlin.github.io/MediaInspector/)** · [上手示例](https://lttlin.github.io/zh/tools/mediainspector/) · [全部工具](https://lttlin.github.io/zh/)
+
 [English](README.md) · [MIT 许可证](LICENSE)
 
 在浏览器中检查本地视频、音频和图片。可以查看编码与元数据，逐帧对照画面，读取波形和频谱，按原始像素放大图片，并把结果导出为 JSON。无需账号、付费密钥或远程分析服务。
