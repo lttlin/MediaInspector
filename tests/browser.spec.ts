@@ -598,3 +598,86 @@ test('replacing the video immediately after a jump starts a fresh inspection', a
   expect(json.redacted).toBe(true)
   expect(errors).toEqual([])
 })
+
+test('immediate export during a frame step never reports the previous verified frame', async ({
+  page,
+}) => {
+  await start(page)
+  await expect(page.locator('.mode.precise')).toBeVisible()
+  await button(page, 'JSON').click()
+  const exportButton = button(page, 'Export report')
+  await exportButton.focus()
+  // Trigger export on the first visible change instead of racing the decoder with a sleep.
+  await page.evaluate(() => {
+    const mode = document.querySelector('.mode')!
+    const observer = new MutationObserver(() => {
+      if (!mode.classList.contains('approximate')) return
+      observer.disconnect()
+      document.querySelector<HTMLButtonElement>('button.export')!.click()
+    })
+    observer.observe(mode, { attributeFilter: ['class'] })
+  })
+  const pending = page.waitForEvent('download')
+  await page.keyboard.press('ArrowRight')
+  const json = JSON.parse(await readFile(await (await pending).path(), 'utf8'))
+  expect(json.position).toEqual({ mode: 'approximate', seconds: 1 / 24 })
+  expect(json.redacted).toBe(true)
+  await expect(exportButton).toBeFocused()
+  await expect(page.locator('.mode.precise')).toBeVisible()
+  const verified = await report(page)
+  expect(verified.position).toEqual({ mode: 'precise', seconds: 1 / 24, frame: 2 })
+  expect(JSON.parse(await page.locator('pre').innerText())).toEqual(verified)
+})
+
+test('help keeps the jump draft and returns focus to its opener on every dismissal', async ({
+  page,
+}) => {
+  await start(page)
+  await expect(page.locator('.mode.precise')).toBeVisible()
+  await page.keyboard.press('Shift+g')
+  const time = page.getByRole('textbox', { name: 'Timecode' })
+  await time.fill('00:04.250')
+  for (const method of ['Escape', 'Enter', 'click', 'backdrop']) {
+    const opener = button(page, method === 'backdrop' ? 'Local only' : 'Help & privacy')
+    await opener.click()
+    const dialog = page.getByRole('dialog')
+    const close = dialog.getByRole('button', { name: 'Close' })
+    await expect(close).toBeFocused()
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('g')
+    if (method === 'click') await close.click()
+    else if (method === 'backdrop') await page.mouse.click(5, 5)
+    else await page.keyboard.press(method)
+    await expect(dialog).toBeHidden()
+    await expect(opener).toBeFocused()
+    await expect(time).toHaveValue('00:04.250')
+    await expect(page.locator('.counter')).toHaveText('Frame 1 / 288')
+  }
+})
+
+test('a delayed copy result cannot announce the old report on a different sample', async ({ page }) => {
+  await start(page)
+  // Simulate slow clipboard permission without touching the system clipboard.
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: () =>
+          new Promise<void>((resolve) => {
+            document.addEventListener('finish-copy', () => resolve(), { once: true })
+          }),
+      },
+    })
+  })
+  await page.getByRole('checkbox').uncheck()
+  await button(page, 'Copy JSON report').click()
+  await page.locator('.sample select').selectOption('jpg')
+  await expect(page.locator('.viewport')).toBeVisible()
+  await expect(page.getByRole('checkbox')).toBeChecked()
+  await page.evaluate(async () => {
+    document.dispatchEvent(new Event('finish-copy'))
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    )
+  })
+  expect(await page.locator('.toast').count()).toBe(0)
+})

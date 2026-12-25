@@ -61,13 +61,13 @@ function Help({ t, open, close }: { t: Translate; open: OpenSample; close: () =>
       ref={ref}
       onClose={close}
       onClick={(e) => {
-        if (e.target === e.currentTarget) close()
+        if (e.target === e.currentTarget) e.currentTarget.close()
       }}
     >
       <div className="dialog-content">
         <div className="row">
           <h2 id="help-title">{t('help')}</h2>
-          <button className="icon" aria-label={t('close')} onClick={close}>
+          <button className="icon" aria-label={t('close')} onClick={() => ref.current?.close()}>
             <X />
           </button>
         </div>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   Camera,
   ChevronDown,
@@ -97,7 +97,8 @@ export function Player({
     () => (media.audio ? spectrum(media.audio, time) : undefined),
     [media.audio, time],
   )
-  useEffect(() => {
+  // A report exported immediately after a step must match the visible verification state.
+  useLayoutEffect(() => {
     update({
       mode,
       seconds: shownTime,

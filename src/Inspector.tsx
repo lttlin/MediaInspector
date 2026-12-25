@@ -17,13 +17,16 @@ const tabs = ['overview', 'metadata', 'json'] as const
 const signs = { measured: '', inferred: '≈', unavailable: '—' }
 export function Inspector({ media, t, json, lang, notify, redact, setRedact }: Props) {
   const [active, setActive] = useState<(typeof tabs)[number]>('overview')
-  const copy = async () => {
+  const copy = async (event: React.MouseEvent<HTMLButtonElement>) => {
+    const button = event.currentTarget
+    let message: Key = 'copied'
     try {
       await navigator.clipboard.writeText(json)
-      notify('copied')
     } catch {
-      notify('actionError')
+      message = 'actionError'
     }
+    // Replacing the file unmounts its inspector while clipboard permission may still be pending.
+    if (button.isConnected) notify(message)
   }
   function rows(fields: Field[]) {
     return (
