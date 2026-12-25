@@ -1,4 +1,4 @@
-import { indexAt, type Inspection } from './model.ts'
+import { indexAt, parseFrameNumber, type Inspection } from './model.ts'
 
 type Timeline = Pick<Inspection, 'duration' | 'times' | 'fps' | 'videoStart'>
 export type JumpUnit = 'frame' | 'time'
@@ -23,19 +23,18 @@ function parseTime(text: string) {
 // Resolve only the requested playback position. The player separately verifies
 // a decoded timestamp before displaying or exporting a precise frame number.
 export function jumpTarget(unit: JumpUnit, raw: string, media: Timeline) {
-  const text = raw.normalize('NFKC').trim()
   const { times, duration, fps } = media
   if (unit === 'frame') {
     const max = frameLimit(media)
     if (max === undefined) return 'jumpNoRate'
-    const frame = Number(text)
-    if (!/^\d+$/.test(text) || frame < 1 || frame > max) return 'jumpFrameRange'
+    const frame = parseFrameNumber(raw, max)
+    if (frame === undefined) return 'jumpFrameRange'
     if (times?.length) return times[frame - 1]
     if (!fps) return 'jumpNoRate'
     return (media.videoStart ?? 0) + (frame - 1) / fps
   }
 
-  const ms = parseTime(text)
+  const ms = parseTime(raw.normalize('NFKC').trim())
   if (ms === undefined) return 'jumpTimeFormat'
   const end = Math.round(duration * 1000)
   if (ms > end) return 'jumpTimeRange'

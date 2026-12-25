@@ -3,7 +3,6 @@ import {
   Camera,
   ChevronDown,
   Crosshair,
-  Grid2X2,
   Maximize,
   Pause,
   Play,
@@ -11,7 +10,6 @@ import {
   StepForward,
   Volume2,
   VolumeX,
-  X,
 } from 'lucide-react'
 import { CanvasSink } from 'mediabunny'
 import {
@@ -23,7 +21,8 @@ import {
   type Position,
 } from './analysis/model.ts'
 import { spectrum } from './analysis/signal.ts'
-import { contactSheet, decodeTime, matchesFrame } from './analysis/sheet.ts'
+import { decodeTime, matchesFrame } from './analysis/sheet.ts'
+import { ContactSheet } from './ContactSheet.tsx'
 import { Jump } from './Jump.tsx'
 import { frameLimit, type JumpUnit } from './analysis/jump.ts'
 import { SignalView } from './SignalView.tsx'
@@ -82,9 +81,6 @@ export function Player({
   const [jump, setJump] = useState<JumpUnit>()
   const trigger = useRef<HTMLButtonElement>(null)
   const [canDecode, setCanDecode] = useState<boolean>()
-  const [completed, setCompleted] = useState<number | null>(null)
-  const job = useRef<AbortController | null>(null)
-  useEffect(() => () => job.current?.abort(), [media])
   const canHear = media.groups.some(
     (g) => g.title === 'audio' && g.fields.some((f) => f.id === 'channels'),
   )
@@ -244,28 +240,6 @@ export function Player({
       notify('actionError')
     }
   }
-  async function exportSheet() {
-    if (job.current) {
-      job.current.abort()
-      job.current = null
-      setCompleted(null)
-      return
-    }
-    const task = (job.current = new AbortController())
-    setCompleted(0)
-    try {
-      const png = await contactSheet(media, task.signal, setCompleted)
-      if (!task.signal.aborted) download(png, 'MediaInspector.contact-sheet.png')
-    } catch {
-      if (!task.signal.aborted) notify('sheetError')
-    } finally {
-      if (job.current === task) {
-        job.current = null
-        setCompleted(null)
-      }
-    }
-  }
-  const sheetLabel = t(completed === null ? 'sheet' : 'cancelSheet')
   const range = (
     <input
       type="range"
@@ -447,16 +421,7 @@ export function Player({
               <Camera />
               {t('capture')}
             </button>
-            <button
-              className="save"
-              aria-label={sheetLabel}
-              title={canDecode ? sheetLabel : t('sheetUnavailable')}
-              onClick={exportSheet}
-              disabled={!canDecode}
-            >
-              {completed === null ? <Grid2X2 /> : <X />}
-              {completed === null ? sheetLabel : completed + ' / ' + Math.min(12, times!.length)}
-            </button>
+            <ContactSheet media={media} t={t} canDecode={canDecode} />
           </div>
         </div>
       ) : (

@@ -30,7 +30,7 @@ async function layout(page: Page) {
     await page.evaluate(() =>
       Array.from(
         document.querySelectorAll(
-          '.tabs,.transport,.playerfoot,.jump,.jump form,.titlebar,header .wrap',
+          '.tabs,.transport,.playerfoot,.jump,.jump form,.titlebar,header .wrap,.sheet-dialog,.sheet-fields,.sheet-preview ol,.sheet-actions',
         ),
       )
         .filter((e) => e.scrollWidth > e.clientWidth + 1)
@@ -177,8 +177,25 @@ test('contact sheet exports 12 distinct frames offline without moving the playhe
   await expect(page.locator('.mode.precise')).toBeVisible()
   const position = await page.locator('.clock').innerText()
   await context.setOffline(true)
-  const pending = page.waitForEvent('download', { timeout: 12000 })
   await button(page, 'Contact sheet').click()
+  await expect(page.locator('#sheet-start')).toHaveValue('1')
+  await expect(page.locator('#sheet-end')).toHaveValue('288')
+  await expect(page.locator('.sheet-preview b')).toHaveText([
+    '#1',
+    '#27',
+    '#53',
+    '#79',
+    '#105',
+    '#131',
+    '#158',
+    '#184',
+    '#210',
+    '#236',
+    '#262',
+    '#288',
+  ])
+  const pending = page.waitForEvent('download', { timeout: 12000 })
+  await button(page, 'Download PNG').click()
   const file = await pending
   expect(file.suggestedFilename()).toBe('MediaInspector.contact-sheet.png')
   const png = await readFile(await file.path())
@@ -206,6 +223,161 @@ test('contact sheet exports 12 distinct frames offline without moving the playhe
   await expect(page.locator('.mode.precise')).toBeVisible()
 })
 
+test('range preview validates both fields, isolates shortcuts and resets to the full video', async ({
+  page,
+}) => {
+  await start(page)
+  await expect(page.locator('.mode.precise')).toBeVisible()
+  const downloads: string[] = []
+  page.on('download', (file) => downloads.push(file.suggestedFilename()))
+  const trigger = button(page, 'Contact sheet')
+  await trigger.click()
+  const first = page.getByLabel('Start frame')
+  const last = page.getByLabel('End frame')
+  const save = button(page, 'Download PNG')
+  const error = page.locator('#sheet-error')
+  await expect(first).toBeFocused()
+  for (const field of [first, last]) {
+    for (const invalid of ['', '0', '-1', '289', '2.5', '1e2', '42x']) {
+      await field.fill(invalid)
+      await expect(field).toHaveAttribute('aria-invalid', 'true')
+      await expect(error).toHaveText(locales.en.jumpFrameRange.replace('{max}', '288'))
+      await expect(save).toBeDisabled()
+      await expect(page.locator('.sheet-preview')).toHaveCount(0)
+      await field.press('Enter')
+    }
+    await button(page, 'Full video').click()
+  }
+  await first.fill('１４５')
+  await first.press('ArrowRight')
+  await first.press('g')
+  await expect(page.locator('#jump')).toHaveCount(0)
+  await expect(page.locator('.counter')).toHaveText('Frame 1 / 288')
+  await first.fill('１４５')
+  await last.fill('144')
+  await expect(error).toHaveText(locales.en.sheetOrder)
+  await expect(save).toBeDisabled()
+  await last.fill('167')
+  await expect(page.locator('.sheet-preview b')).toHaveText(
+    Array.from({ length: 12 }, (_, i) => '#' + (145 + 2 * i)),
+  )
+  await button(page, 'Full video').click()
+  await expect(first).toHaveValue('1')
+  await expect(last).toHaveValue('288')
+  await page.keyboard.press('Escape')
+  await expect(trigger).toBeFocused()
+  expect(downloads).toEqual([])
+})
+
+test('a single last frame exports offline without changing the playhead or private report', async ({
+  page,
+  context,
+}) => {
+  await start(page)
+  await button(page, 'Next frame').click()
+  await expect(page.locator('.mode.precise')).toBeVisible()
+  await page.locator('.speed select').selectOption('0.5')
+  await button(page, 'JSON').click()
+  const before = await report(page)
+  expect(before.position).toMatchObject({ frame: 2, mode: 'precise' })
+  expect(before.redacted).toBe(true)
+  expect(before.metadata).toEqual([])
+  await context.setOffline(true)
+  await button(page, 'Contact sheet').click()
+  await page.locator('#sheet-start').fill('288')
+  await expect(page.locator('.sheet-preview li')).toHaveText(['#288 00:11.958'])
+  const pending = page.waitForEvent('download')
+  await page.locator('#sheet-start').press('Enter')
+  const file = await pending
+  expect(file.suggestedFilename()).toBe('MediaInspector.contact-sheet.png')
+  const png = await readFile(await file.path())
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([320, 212])
+  expect(png.includes('Ember-Lake')).toBe(false)
+  await expect(button(page, 'Contact sheet')).toBeFocused()
+  await expect(page.locator('video')).toHaveJSProperty('paused', true)
+  await expect(page.locator('.speed select')).toHaveValue('0.5')
+  expect(JSON.parse(await page.locator('pre').innerText())).toEqual(before)
+  expect(await report(page)).toEqual(before)
+})
+
+test('a range export leaves playback running and keeps the PNG anonymous even with tags enabled', async ({
+  page,
+}) => {
+  await start(page)
+  const video = page.locator('video')
+  const privacy = page.getByRole('checkbox', { name: locales.en.omitTags })
+  await privacy.uncheck()
+  await page.locator('.speed select').selectOption('0.5')
+  await button(page, 'Play').click()
+  // Starting playback first seeks the video element to the verified canvas frame.
+  await expect
+    .poll(() => video.evaluate((el) => (el as HTMLVideoElement).currentTime))
+    .toBeGreaterThan(0.1)
+  await video.evaluate((node) => {
+    node.addEventListener('seeking', () => node.setAttribute('data-seek', 'unexpected'))
+  })
+  await button(page, 'Contact sheet').click()
+  await page.locator('#sheet-start').fill('145')
+  await page.locator('#sheet-end').fill('167')
+  const pending = page.waitForEvent('download')
+  await button(page, 'Download PNG').click()
+  const file = await pending
+  expect(file.suggestedFilename()).toBe('MediaInspector.contact-sheet.png')
+  const png = await readFile(await file.path())
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1280, 636])
+  expect(png.includes('Ember')).toBe(false)
+  await expect(video).not.toHaveAttribute('data-seek')
+  await expect(video).toHaveJSProperty('paused', false)
+  await expect(video).toHaveJSProperty('playbackRate', 0.5)
+  await expect(privacy).not.toBeChecked()
+})
+
+test('sheet controls and validation follow all six languages on narrow screens', async ({ page }) => {
+  await start(page)
+  await page.setViewportSize({ width: 320, height: 640 })
+  for (const [lang, strings] of Object.entries(locales)) {
+    await langSelect(page).selectOption(lang)
+    await button(page, strings.sheet).click()
+    const dialog = page.getByRole('dialog', { name: strings.sheet })
+    await expect(dialog).toHaveAccessibleDescription(strings.sheetHint.replace('{max}', '288'))
+    await expect(dialog.locator('#sheet-count')).toHaveText(strings.sheetFrames + ' · 12')
+    await expect(button(page, strings.sheetDownload)).toBeInViewport()
+    await layout(page)
+    await dialog.getByLabel(strings.sheetStart).fill('288')
+    await dialog.getByLabel(strings.sheetEnd).fill('1')
+    await expect(dialog.getByRole('alert')).toHaveText(strings.sheetOrder)
+    await expect(button(page, strings.sheetDownload)).toBeDisabled()
+    await layout(page)
+    await button(page, strings.sheetFull).click()
+    await dialog.getByRole('button', { name: strings.close, exact: true }).click()
+    await expect(button(page, strings.sheet)).toBeFocused()
+  }
+})
+
+test('a decoder that stops before the chosen range cannot trigger a fallback download', async ({
+  page,
+}) => {
+  await start(page)
+  await expect(page.locator('.mode.precise')).toBeVisible()
+  await button(page, 'Contact sheet').click()
+  await page.locator('#sheet-start').fill('145')
+  await page.locator('#sheet-end').fill('147')
+  await page.evaluate(() => {
+    const decode = VideoDecoder.prototype.decode
+    VideoDecoder.prototype.decode = function (chunk) {
+      if (chunk.timestamp < 6_000_000) decode.call(this, chunk)
+    }
+    HTMLAnchorElement.prototype.click = () => {
+      document.body.dataset.download = 'unexpected'
+    }
+  })
+  await button(page, 'Download PNG').click()
+  await expect(page.locator('#sheet-note')).toHaveText(locales.en.sheetError)
+  await expect(page.locator('body')).not.toHaveAttribute('data-download')
+  await button(page, 'Contact sheet').click()
+  await expect(page.locator('.sheet-preview b')).toHaveText(['#145', '#146', '#147'])
+})
+
 test('cancel and replace a file while a contact sheet is encoding', async ({ page }) => {
   await start(page)
   await expect(button(page, 'Contact sheet')).toBeEnabled()
@@ -226,13 +398,27 @@ test('cancel and replace a file while a contact sheet is encoding', async ({ pag
       document.body.dataset.download = 'unexpected'
     }
   })
-  for (const action of ['Cancel contact sheet', 'Close file']) {
+  for (const action of ['Cancel contact sheet', 'switch', 'Close file']) {
     await button(page, 'Contact sheet').click()
+    if (action === 'Close file') {
+      await expect(page.locator('#sheet-start')).toHaveValue('1')
+      await expect(page.locator('#sheet-end')).toHaveValue('288')
+    }
+    await page.locator('#sheet-start').fill('145')
+    await page.locator('#sheet-end').fill('147')
+    await button(page, 'Download PNG').click()
     await expect(page.locator('body')).toHaveAttribute('data-encoding', 'pending')
-    await button(page, action).click()
+    await expect(button(page, 'Cancel contact sheet')).toHaveText('3 / 3')
+    if (action === 'switch') {
+      await page.locator('.sample select').selectOption('jpg')
+      await expect(page.locator('h1')).toHaveText('Ember-Lake.jpg')
+      await page.locator('.sample select').selectOption('mp4')
+      await expect(page.locator('.mode.precise')).toBeVisible()
+    } else await button(page, action).click()
     await page.evaluate(() => document.dispatchEvent(new Event('release-encoder')))
     await expect(page.locator('body')).not.toHaveAttribute('data-encoding')
     await expect(page.locator('body')).not.toHaveAttribute('data-download')
+    await expect(page.locator('#sheet-note')).toHaveCount(0)
   }
 })
 
@@ -245,6 +431,7 @@ test('without WebCodecs, never label a browser seek as exact', async ({ page }) 
     .toBeGreaterThan(0.03)
   await expect(page.locator('.mode')).toHaveText('Approximate seek')
   await expect(button(page, 'Contact sheet')).toBeDisabled()
+  await expect(page.locator('#sheet-note')).toHaveText(locales.en.sheetUnavailable)
   await jumpToggle(page).click()
   await expect(page.getByText(locales.en.jumpUnverified)).toBeVisible()
   await page.getByLabel('Frame number').fill('145')

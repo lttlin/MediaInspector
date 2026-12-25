@@ -1243,3 +1243,129 @@ dialog p,
     width: 28px;
   }
 }
+
+#sheet-note {
+  flex-basis: 100%;
+  line-height: 1.5;
+}
+.sheet-dialog {
+  width: 510px;
+  color: #f2f2f3;
+  /* Keep the inputs still when a short range or an error replaces the full grid. */
+  margin: max(16px, 50dvh - 244px) auto auto;
+  max-height: calc(100dvh - 32px);
+}
+.sheet-dialog h2 {
+  margin: 0;
+}
+#sheet-hint {
+  margin: 6px 0 18px;
+}
+.sheet-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 14px;
+}
+.sheet-fields label {
+  font-size: 13px;
+  color: #d1d2d6;
+}
+.sheet-fields input {
+  display: block;
+  width: 100%;
+  margin-top: 7px;
+  padding: 10px 12px;
+  background: #131416;
+  color: #f2f2f3;
+  font: 15px var(--mono);
+  border: 1px solid #45474d;
+  border-radius: 6px;
+}
+.sheet-fields input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px #ff774825;
+  outline: none;
+}
+.sheet-fields input[aria-invalid='true'] {
+  border-color: #ffab89;
+}
+#sheet-error {
+  margin-top: 16px;
+  color: #ffab89;
+}
+.sheet-preview ol {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 12px 0 0;
+  padding: 0;
+  gap: 6px;
+  list-style: none;
+}
+.sheet-preview li {
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+  background: #16171b;
+  border-radius: 5px;
+  text-align: center;
+  font: 12px var(--mono);
+  color: #c0c3ca;
+}
+.sheet-preview b {
+  display: block;
+  color: var(--mint);
+  margin-bottom: 4px;
+  font-weight: 500;
+}
+.sheet-actions {
+  margin-top: 22px;
+  font-size: 13px;
+}
+.sheet-actions button:first-child {
+  min-height: 38px;
+  border: 1px solid #45474d;
+  padding: 0 12px;
+}
+.sheet-actions .primary {
+  height: auto;
+  min-height: 38px;
+  padding-block: 8px;
+}
+@media (max-width: 480px) {
+  .sheet-dialog {
+    margin-top: max(16px, 50dvh - 270px);
+  }
+  .sheet-dialog .dialog-content {
+    padding: 16px;
+  }
+  .sheet-fields {
+    gap: 10px;
+  }
+  .sheet-fields input {
+    font-size: 16px;
+  }
+  .sheet-preview ol {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .sheet-preview li {
+    font-size: 11px;
+  }
+  .sheet-actions {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .sheet-actions .primary {
+    padding-inline: 10px;
+    margin-left: auto;
+  }
+}
+@media (max-width: 360px) {
+  .sheet-actions .primary svg {
+    display: none;
+  }
+  .sheet-actions button:first-child,
+  .sheet-actions .primary {
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+}

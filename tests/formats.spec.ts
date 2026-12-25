@@ -69,10 +69,44 @@ test('VFR WebM steps over variable intervals by packet time', async ({ page }, i
     await expect(page.locator('.counter')).toHaveText('Frame ' + n + ' / 4')
     await expect(page.locator('video')).toHaveJSProperty('currentTime', pts)
   }
-  const pending = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Contact sheet' }).click()
-  const png = await readFile(await (await pending).path())
+  const save = async () => {
+    const pending = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Download PNG' }).click()
+    return readFile(await (await pending).path())
+  }
+  const png = await save()
   expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([640, 424])
+  await page.getByRole('button', { name: 'Contact sheet' }).click()
+  await page.locator('#sheet-start').fill('2')
+  await page.locator('#sheet-end').fill('3')
+  await expect(page.locator('.sheet-preview li')).toHaveText(['#2 00:00.042', '#3 00:00.167'])
+  const range = await save()
+  expect([range.readUInt32BE(16), range.readUInt32BE(20)]).toEqual([640, 212])
+  // Compare the actual pictures and the captions with the same cells on the full sheet.
+  const matches = await page.evaluate(
+    async (encoded) => {
+      const [full, selected] = await Promise.all(
+        encoded.map(async (data) => {
+          const image = new Image()
+          image.src = 'data:image/png;base64,' + data
+          await image.decode()
+          return image
+        }),
+      )
+      const canvas = document.createElement('canvas')
+      canvas.width = 320
+      canvas.height = 212
+      const ctx = canvas.getContext('2d')!
+      function tile(image: HTMLImageElement, i: number) {
+        ctx.drawImage(image, -(i % 2) * 320, -Math.floor(i / 2) * 212)
+        return canvas.toDataURL()
+      }
+      return [0, 1].map((i) => tile(selected, i) === tile(full, i + 1))
+    },
+    [png.toString('base64'), range.toString('base64')],
+  )
+  expect(matches).toEqual([true, true])
   await expect(page.locator('.clock')).toContainText('00:00.167')
 })
 
@@ -94,6 +128,7 @@ test('portrait contact sheet fits the full frame with letterboxing', async ({ pa
   await expect(page.locator('h1')).toHaveText('portrait.webm')
   const pending = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Contact sheet' }).click()
+  await page.getByRole('button', { name: 'Download PNG' }).click()
   const png = await readFile(await (await pending).path())
   expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([360, 704])
   const rows = await page.evaluate(async (encoded) => {
@@ -151,6 +186,8 @@ test('nonzero start without an index supports estimates and time-only seeking wh
     await page.locator('input[type=file]').setInputFiles(file)
     await expect(page.locator('h1')).toHaveText('offset-' + rate + '.webm')
     await expect(page.locator('.clock')).toContainText('00:02.000')
+    await expect(page.getByRole('button', { name: 'Contact sheet' })).toBeDisabled()
+    await expect(page.locator('#sheet-note')).toHaveText(locales.en.sheetUnavailable)
     await page.getByRole('button', { name: /^Go to(?: G)?$/ }).click()
     const frame = page.getByRole('textbox', { name: 'Frame number' })
     const time = page.getByRole('textbox', { name: 'Timecode' })

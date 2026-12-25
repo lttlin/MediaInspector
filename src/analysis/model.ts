@@ -62,6 +62,11 @@ export function display(field: Field, lang: string) {
     return value >= 1e6 ? number(value / 1e6) + ' Mbps' : number(value / 1000) + ' kbps'
   return number(value) + (unit ? (unit === '°' ? '' : ' ') + unit : '')
 }
+export function parseFrameNumber(raw: string, max: number) {
+  const text = raw.normalize('NFKC').trim()
+  const n = Number(text)
+  if (/^\d+$/.test(text) && n >= 1 && n <= max) return n
+}
 export function indexAt(times: number[], t: number) {
   let lo = 0,
     hi = times.length

@@ -1,21 +1,36 @@
-import { CanvasSink } from 'mediabunny'
-import { timecode, type Inspection } from './model.ts'
+import { CanvasSink, type InputVideoTrack } from 'mediabunny'
+import { timecode } from './model.ts'
 
 const labelHeight = 32
 const tolerance = 0.000002
 
-export function sheetPlan(times: number[], width: number, height: number) {
+export function sheetPlan(
+  times: number[],
+  width: number,
+  height: number,
+  { first, last } = { first: 1, last: times.length },
+) {
+  // Keep absolute indices for both the preview and the PNG, including on VFR video.
   if (
-    !times.length ||
+    !Number.isInteger(first) ||
+    !Number.isInteger(last) ||
+    first < 1 ||
+    last > times.length ||
+    first > last
+  )
+    throw new RangeError('Invalid frame range')
+  if (
     ![width, height].every((n) => Number.isFinite(n) && n > 0) ||
-    times.some((t, i) => !Number.isFinite(t) || t < -0.000001 || (i > 0 && t <= times[i - 1]))
+    times.some(
+      (t, i) => !Number.isFinite(t) || t < -0.000001 || (i > 0 && t - times[i - 1] <= 2 * tolerance),
+    )
   )
     throw new RangeError('Invalid frame index or dimensions')
-  const count = Math.min(12, times.length)
+  const count = Math.min(12, last - first + 1)
   const columns = Math.ceil(Math.sqrt(count))
   const [w, h] = width > height ? [320, 180] : height > width ? [180, 320] : [256, 256]
   const frames = Array.from({ length: count }, (_, i) => {
-    const index = Math.round((i * (times.length - 1)) / Math.max(1, count - 1))
+    const index = first - 1 + Math.round((i * (last - first)) / Math.max(1, count - 1))
     return {
       index,
       seconds: times[index],
@@ -37,14 +52,13 @@ export function decodeTime(seconds: number) {
 }
 
 export async function contactSheet(
-  media: Inspection,
+  video: InputVideoTrack,
+  plan: ReturnType<typeof sheetPlan>,
   signal: AbortSignal,
   progress: (completed: number) => void,
 ) {
   signal.throwIfAborted()
-  const { video, times } = media
-  if (!video || !times) throw new Error('No video index')
-  const { w, h, width, height, frames } = sheetPlan(times, media.width, media.height)
+  const { w, h, width, height, frames } = plan
   const sheet = document.createElement('canvas')
   sheet.width = width
   sheet.height = height

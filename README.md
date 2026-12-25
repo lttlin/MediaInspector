@@ -21,7 +21,7 @@ Open [127.0.0.1:4319](http://127.0.0.1:4319/). For the optimized app, stop the d
 
 ## A first inspection
 
-1. The **Ember Lake** sample opens paused. Use the arrow buttons to step through the flock, or drag the timeline. **Save frame** downloads a PNG. **Contact sheet** saves a grid of frames without moving the playhead. The sample menu also opens the JPEG.
+1. The **Ember Lake** sample opens paused. Use the arrow buttons to step through the flock, or drag the timeline. **Save frame** downloads a PNG. **Contact sheet** lets you review and export frames from all or part of the video without moving the playhead. The sample menu also opens the JPEG.
 2. Drop one of your files anywhere or choose **Open file** (Ctrl/Cmd + O). Space toggles playback. Left and right arrows step through video frames or seek five seconds in audio when focus is outside the timeline and form controls.
 3. Check **Overview** for grouped properties. **Metadata** shows selected embedded tags and technical identifiers. **JSON** previews the same report you can copy or download. Close the file with ×. The help menu reopens either sample.
 
@@ -44,9 +44,11 @@ Choose **Go to** beside the playback clock. Press **G** to focus the frame numbe
 
 ## Make a contact sheet
 
-Choose **Contact sheet** below the timeline to save `MediaInspector.contact-sheet.png`. The grid includes up to 12 evenly spaced frame **indices**, including the first and last. Clips with fewer frames use every indexed frame. Each thumbnail shows its full picture and carries the one-based frame number and presentation time. With variable frame rates, the intervals between captions may differ.
+Choose **Contact sheet** below the timeline. Each new video starts with the full range. Enter **Start frame** and **End frame** to narrow it, or use **Full video** to reset both fields. The first frame is 1. In Ember Lake, try `145` through `149` for five frames from `00:06.000` to `00:06.167`. Enter the same frame twice to export a single tile.
 
-A sheet requires a frame index and a compatible decoder. The app checks every timestamp before offering a download. Click × beside the progress count to cancel, or close the file to discard any unsaved sheet.
+Review the frame numbers and timecodes before choosing **Download PNG** or pressing **Enter** in a field. **Esc** closes the dialog without downloading. The sheet includes both endpoints and every frame in ranges of 12 or fewer. Longer ranges use 12 evenly spaced frame indices. Each tile shows the full picture, its original frame number and its indexed presentation time. On variable-rate video, the time intervals may differ.
+
+The app requires a frame index and a compatible decoder. Invalid ranges block export. If any frame cannot be verified, no PNG is saved. There is no fallback to the full video. Click × beside the progress count to cancel. Closing or replacing the file also cancels a pending export. The download uses `MediaInspector.contact-sheet.png` and the selection stays out of the JSON report.
 
 ## How to read the results
 

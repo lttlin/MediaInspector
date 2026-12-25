@@ -87,8 +87,46 @@ test('sheets sample unique indexed frames, including the endpoints and irregular
     }
   }
 })
+test('sheet ranges use inclusive one-based bounds, absolute frame numbers and indexed times', () => {
+  const times = [0, 0.042, 0.167, 0.417]
+  const frames = sheetPlan(times, 320, 180, { first: 2, last: 3 }).frames
+  assert.deepEqual(
+    frames.map(({ index, seconds }) => [index, seconds]),
+    [
+      [1, 0.042],
+      [2, 0.167],
+    ],
+  )
+  const timeline = Array.from({ length: 36000 }, (_, i) => i / 24)
+  for (const first of [1, 145, 35713]) {
+    for (let length = 1; length <= 288; length++) {
+      const last = first + length - 1
+      const { frames } = sheetPlan(timeline, 1600, 900, { first, last })
+      assert.equal(frames.length, Math.min(length, 12))
+      assert.equal(frames[0].index, first - 1)
+      assert.equal(frames.at(-1)!.index, last - 1)
+      for (const [i, frame] of frames.entries()) {
+        if (i) assert.ok(frame.index > frames[i - 1].index)
+        assert.equal(frame.seconds, timeline[frame.index])
+      }
+    }
+  }
+})
+test('invalid sheet ranges never become a full video export', () => {
+  for (const [first, last] of [
+    [0, 2],
+    [1, 4],
+    [2, 1],
+    [-1, 0],
+    [1.5, 2],
+    [1, NaN],
+    [Infinity, 3],
+  ]) {
+    assert.throws(() => sheetPlan([0, 1, 2], 100, 50, { first, last }), RangeError)
+  }
+})
 test('invalid indexes and mismatched timestamps cannot produce labeled frames', () => {
-  for (const times of [[], [-1], [0, NaN], [0, 0], [0, 1, 0.5]])
+  for (const times of [[], [-1], [0, NaN], [0, 0], [0, 0.000003], [0, 1, 0.5]])
     assert.throws(() => sheetPlan(times, 100, 50), RangeError)
   assert.throws(() => sheetPlan([0], 0, 50), RangeError)
   assert.ok(decodeTime(0.15) > 0.15)
