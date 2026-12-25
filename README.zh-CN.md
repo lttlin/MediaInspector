@@ -1,23 +1,14 @@
 # MediaInspector
 
-**[在线试用 ↗](https://lttlin.github.io/MediaInspector/)** · [上手示例](https://lttlin.github.io/zh/tools/mediainspector/) · [全部工具](https://lttlin.github.io/zh/)
-
-[English](README.md) · [MIT 许可证](LICENSE)
-
-在浏览器中检查本地视频、音频和图片。可以查看编码与元数据，逐帧对照画面，读取波形和频谱，按原始像素放大图片，并把结果导出为 JSON。无需账号、付费密钥或远程分析服务。
+**[逐帧看余晖湖 ↗](https://lttlin.github.io/MediaInspector/)** · [English](README.md) · [MIT 许可证](LICENSE)
 
 ![MediaInspector 中文界面，显示原创视频《余晖湖》、逐帧时间轴与文件参数](docs/workbench.zh-CN.png)
 
-## 本机运行
+## 飞鸟掠过夕阳，哪一帧最清楚？
 
-使用 Node.js 22.18 或更新版本及 npm。仓库已包含示例文件。
+打开《余晖湖》，在「帧总览图」里填入 **145 到 151**。把七帧并排放在一起，鸟群的轮廓和每帧的时间戳都能看清。
 
-```sh
-npm ci
-npm run dev
-```
-
-访问 [127.0.0.1:4319](http://127.0.0.1:4319/)。若要预览优化后的版本，先停止开发服务，执行 `npm run build`，再运行 `npm run preview`。两个命令都只在本机回环地址监听同一端口。请通过 HTTP 访问页面，以便加载脚本和示例。
+和剪辑师讨论时可以发这张 PNG。要排查解码问题，就打开 JSON 报告，先核对里面的文件信息，再决定哪些字段适合分享。
 
 ## 第一次检查
 
@@ -74,6 +65,17 @@ JSON 预览、复制和导出默认省略文件名和全部元数据标签，下
 
 每种语言在 [src/locales](src/locales) 中有一份独立 JSON 文件。以 [en.json](src/locales/en.json) 为键名基准和英文回退文案。请保留程序使用的标识，添加功能时同步翻译辅助标签、错误和空状态。请使用合成测试数据，贡献样例前移除个人信息。
 
+## 本机检查环境
+
+使用 Node.js 22.18 或更新版本及 npm。仓库已包含示例文件。
+
+```sh
+npm ci
+npm run dev
+```
+
+访问 [127.0.0.1:4319](http://127.0.0.1:4319/)。若要预览优化后的版本，先停止开发服务，执行 `npm run build`，再运行 `npm run preview`。两个命令都只在本机回环地址监听同一端口。请通过 HTTP 访问页面，以便加载脚本和示例。
+
 ## 测试与复现
 
 ```sh
@@ -90,3 +92,7 @@ npm run test:browser
 [示例生成脚本](scripts/sample.mjs) 用固定随机种子绘制山脊、松林、瞭望塔、湖面与飞鸟。安装带 libx264 的 FFmpeg 后执行 `npm run sample`，可重新生成 JPEG 和 12 秒、1600 × 900、24 fps、无音轨的 MP4，无需获取外部素材。
 
 应用和原创样例采用 [MIT 许可证](LICENSE)。依赖项沿用各自的许可证，生产构建会生成 `dist/third-party-licenses.md`。未修改的媒体读取库 [Mediabunny](https://github.com/Vanilagy/mediabunny) 使用 MPL-2.0。具体依赖版本见锁文件。
+
+---
+
+[返回工具集](https://lttlin.github.io/zh/) · [图文指南](https://lttlin.github.io/zh/tools/mediainspector/)

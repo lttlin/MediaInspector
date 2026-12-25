@@ -1,23 +1,14 @@
 # MediaInspector
 
-**[Live demo ↗](https://lttlin.github.io/MediaInspector/)** · [Quick guide](https://lttlin.github.io/tools/mediainspector/) · [All tools](https://lttlin.github.io/)
-
-[简体中文](README.zh-CN.md) · [MIT license](LICENSE)
-
-Inspect a local video, audio file or image in your browser. Check the codec and metadata, compare individual frames, read a waveform or zoom in on pixels. Export your findings as JSON. No account, API key or remote analysis service is required.
+**[Inspect Ember Lake ↗](https://lttlin.github.io/MediaInspector/)** · [简体中文](README.zh-CN.md) · [MIT license](LICENSE)
 
 ![MediaInspector showing the original Ember Lake video, frame timeline and file details](docs/workbench.png)
 
-## Run locally
+## Which frame would you keep?
 
-Use Node.js 22.18+ and npm. The repository includes the sample files.
+In **Ember Lake**, the birds are tiny. The difference between a silhouette and a speck can be a single frame. Open **Contact sheet**, set the range to **145–151**, and compare all seven images with their timestamps.
 
-```sh
-npm ci
-npm run dev
-```
-
-Open [127.0.0.1:4319](http://127.0.0.1:4319/). For the optimized app, stop the dev server, run `npm run build`, then `npm run preview`. Both servers bind to loopback on the same port. Serve the files over HTTP so the browser can load the bundled modules and examples.
+The PNG is useful for a review thread. For a decoder bug, export the JSON report and check the file details before sharing it.
 
 ## A first inspection
 
@@ -74,6 +65,17 @@ Choose **Follow browser** to clear the saved language. Browser language changes 
 
 Each locale has its own [JSON dictionary](src/locales). Use [en.json](src/locales/en.json) for keys and English fallback strings. Keep machine IDs unchanged. Include translated accessible labels, errors and empty states when adding a control. Use synthetic fixtures and remove personal tags from any contributed examples.
 
+## Use your own media locally
+
+Use Node.js 22.18+ and npm. The repository includes the sample files.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open [127.0.0.1:4319](http://127.0.0.1:4319/). For the optimized app, stop the dev server, run `npm run build`, then `npm run preview`. Both servers bind to loopback on the same port. Serve the files over HTTP so the browser can load the bundled modules and examples.
+
 ## Test and reproduce
 
 ```sh
@@ -88,3 +90,7 @@ The browser suite uses a separate **mediainspector** Playwright project with loc
 [The sample script](scripts/sample.mjs) draws seeded mountain ridges, forests, a lookout, water and moving birds. Run `npm run sample` with FFmpeg and libx264 to regenerate the JPEG and the 12-second, 1600 × 900, 24 fps MP4 without an audio track. No external assets are fetched.
 
 The app and original sample are [MIT licensed](LICENSE). Dependencies retain their own licenses. The build writes `dist/third-party-licenses.md`. The unmodified media reader is [Mediabunny](https://github.com/Vanilagy/mediabunny) under MPL-2.0. See the lockfile for the exact package versions.
+
+---
+
+[Field guide](https://lttlin.github.io/tools/mediainspector/) · [Other projects](https://lttlin.github.io/)
