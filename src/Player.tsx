@@ -23,6 +23,7 @@ import {
 import { spectrum } from './analysis/signal.ts'
 import { decodeTime, matchesFrame } from './analysis/sheet.ts'
 import { ContactSheet } from './ContactSheet.tsx'
+import { useFrameComparison } from './FrameComparison.tsx'
 import { Jump } from './Jump.tsx'
 import { frameLimit, type JumpUnit } from './analysis/jump.ts'
 import { SignalView } from './SignalView.tsx'
@@ -74,6 +75,7 @@ export function Player({
   const [muted, setMuted] = useState(false)
   const [time, setTime] = useState(0)
   const [exact, setExact] = useState<number | null>(null)
+  const [decodeMiss, setDecodeMiss] = useState(false)
   const [speed, setSpeed] = useState(1)
   const [failed, setFailed] = useState(false)
   const [scrubbing, setScrubbing] = useState(false)
@@ -89,6 +91,15 @@ export function Player({
   const shownTime = precise ? times![exact] : time
   const mode = precise ? 'precise' : 'approximate'
   const frameNumber = precise ? exact + 1 : undefined
+  const compare = useFrameComparison({
+    source: canvas,
+    times,
+    frame: frameNumber,
+    playing,
+    unavailable: !times || canDecode === false || decodeMiss,
+    t,
+    notify,
+  })
   const analysis = useMemo(
     () => (media.audio ? spectrum(media.audio, time) : undefined),
     [media.audio, time],
@@ -105,24 +116,60 @@ export function Player({
     })
   }, [mode, shownTime, frameNumber, update, analysis])
 
+  useLayoutEffect(() => {
+    const node = canvas.current
+    return () => {
+      if (node) node.width = node.height = 0
+    }
+  }, [])
+
   // A requested time alone is never evidence of an exact frame.
-  useEffect(() => {
+  useLayoutEffect(() => {
+    setDecodeMiss(false)
     if (playing || scrubbing || !video || !times || index === null) return
     let stale = false
+    let frames: ReturnType<CanvasSink['canvasesAtTimestamps']> | undefined
     async function decode(track: NonNullable<typeof video>, target: number, number: number) {
-      if (!(await track.canDecode()) || stale) return
-      const result = await new CanvasSink(track).getCanvas(decodeTime(target))
-      if (stale || !result || !matchesFrame(result.timestamp, target)) return
-      const node = canvas.current!
-      node.width = result.canvas.width
-      node.height = result.canvas.height
-      node.getContext('2d')!.drawImage(result.canvas, 0, 0)
-      setExact(number)
+      const supported = await track.canDecode()
+      if (stale) return
+      if (!supported) {
+        setDecodeMiss(true)
+        return
+      }
+      // Unlike a single getCanvas promise, the iterator can stop a pending decode.
+      frames = new CanvasSink(track).canvasesAtTimestamps([decodeTime(target)])
+      for await (const result of frames) {
+        try {
+          if (stale) return
+          if (!result || !matchesFrame(result.timestamp, target)) {
+            setDecodeMiss(true)
+            return
+          }
+          const node = canvas.current!
+          node.width = result.canvas.width
+          node.height = result.canvas.height
+          node.getContext('2d')!.drawImage(result.canvas, 0, 0)
+          setExact(number)
+          return
+        } finally {
+          if (result) result.canvas.width = result.canvas.height = 0
+        }
+      }
+      if (!stale) setDecodeMiss(true)
     }
-    const timer = setTimeout(() => void decode(video, times[index], index).catch(() => {}), 32)
+    const timer = setTimeout(() => {
+      void decode(video, times[index], index)
+        .catch(() => {
+          if (!stale) setDecodeMiss(true)
+        })
+        .finally(() => {
+          frames = undefined
+        })
+    }, 32)
     return () => {
       stale = true
       clearTimeout(timer)
+      void frames?.return().catch(() => {})
     }
   }, [playing, scrubbing, video, times, index])
 
@@ -287,9 +334,19 @@ export function Player({
             if (e.currentTarget.ended) setTime(duration)
           }}
         />
-        {video && <canvas hidden={!precise} ref={canvas} aria-label={t(mode)} role="img" />}
+        {video && (
+          <canvas
+            className="current-frame"
+            hidden={!precise}
+            ref={canvas}
+            aria-label={t(mode)}
+            role="img"
+          />
+        )}
         {failed && !precise && <p>{t('playError')}</p>}
+        {video && compare.overlay}
       </div>
+      {video && compare.readout}
       {media.audio && analysis && (
         <SignalView
           analysis={analysis}
@@ -417,12 +474,14 @@ export function Player({
             </span>
           </div>
           <div className="captures">
-            <button className="save" onClick={save} disabled={!precise && !ready}>
+            {compare.controls}
+            <button className="save capture-frame" onClick={save} disabled={!precise && !ready}>
               <Camera />
               {t('capture')}
             </button>
             <ContactSheet media={media} t={t} canDecode={canDecode} />
           </div>
+          {compare.note}
         </div>
       ) : (
         <div className="playerfoot">{t('signalInfo')}</div>

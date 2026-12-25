@@ -18,7 +18,7 @@ The PNG is useful for a review thread. For a decoder bug, export the JSON report
 
 | Input | Tools | Formats |
 | --- | --- | --- |
-| Video | Playback speeds, timeline, indexed thumbnails, frame and timecode jumps, frame stepping, PNG capture and contact sheets, primary video and audio tracks | MP4, QuickTime, WebM, Matroska, MPEG-TS |
+| Video | Playback speeds, timeline, indexed thumbnails, frame and timecode jumps, frame stepping, A/B comparison, PNG capture and contact sheets, primary video and audio tracks | MP4, QuickTime, WebM, Matroska, MPEG-TS |
 | Audio | Channel 1 peak envelope, sample peak and RMS, spectrum at the playhead, frequency probe | WAVE, MP3, M4A, AAC/ADTS, FLAC, Ogg with compatible codecs |
 | Images | Fit, native pixels, wheel/button zoom, drag to pan, selected EXIF fields | JPEG, PNG, GIF, WebP, BMP, AVIF |
 
@@ -32,6 +32,14 @@ Choose **Go to** beside the playback clock. Press **G** to focus the frame numbe
 - **Timecode** accepts seconds, `MM:SS` or `HH:MM:SS`, with up to three decimal places using a dot or comma. Try `6.5`, `00:06.500` or `00:00:06,500`. Zero selects the first indexed frame. The displayed end time selects the last.
 - On variable-rate video, a time between timestamps selects the frame already on screen. A unique millisecond label takes priority so you can re-enter the time shown in the player or on a contact sheet. Only a verified decoded frame earns the **Exact frame** label.
 - Without an index, frame jumps use the estimated rate and the video start time. If neither the index nor a usable rate is available, enter a timecode instead. These jumps remain approximate. The browser may move an early request to the first playable time.
+
+## Compare two frames
+
+1. Pause on an **Exact frame** and choose **Compare A/B** below the timeline. This keeps the current picture as reference A on the left. In Ember Lake, try frame `145`.
+2. Step, seek or press **G** to choose B on the right. Jump to `151` to see the birds move. The readout shows both frame numbers and timecodes. **B − A** gives the signed difference in frames and time, here `+6` and `+00:00.250`. Time differences use the indexed presentation times, including on variable-rate video.
+3. Drag the divider with a mouse or finger. With keyboard focus on the divider, use the arrow keys, **Home** or **End**. **Esc** returns focus to the comparison button so the arrows step frames again. Choose **Replace A** to keep the current picture as the new reference, or × beside it to clear A.
+
+Playback and seeking hide the split until a paused frame is verified. If verification fails, try another frame. Comparison requires an index and a compatible decoder. The reference stays in memory until replaced, cleared or the file closes or changes. **Save frame** captures the current picture alone, even with the divider all the way to the right. The comparison never changes the JSON report or contact sheet.
 
 ## Make a contact sheet
 

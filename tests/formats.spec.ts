@@ -48,6 +48,7 @@ test('VFR WebM steps over variable intervals by packet time', async ({ page }, i
   await expect(page.locator('h1')).toHaveText('irregular.webm')
   await expect(page.locator('aside')).toContainText('VP9')
   await expect(page.locator('.mode.precise')).toBeVisible()
+  await page.locator('.compare-set').click()
   for (const time of ['00:00.042', '00:00.167', '00:00.417']) {
     await page.getByRole('button', { name: 'Next frame' }).click()
     await expect(page.locator('.clock')).toContainText(time)
@@ -55,6 +56,8 @@ test('VFR WebM steps over variable intervals by packet time', async ({ page }, i
   }
   await page.getByRole('button', { name: 'Previous frame' }).click()
   await expect(page.locator('.clock')).toContainText('00:00.167')
+  await expect(page.locator('.compare-delta')).toContainText('+00:00.167')
+  await page.locator('.compare-set').click()
   // The long interval [0.167, 0.417) still belongs to frame 3.
   for (const [field, value, n, pts] of [
     ['Frame number', '4', 4, 0.417],
@@ -68,6 +71,11 @@ test('VFR WebM steps over variable intervals by packet time', async ({ page }, i
     await expect(page.locator('.mode.precise')).toBeVisible()
     await expect(page.locator('.counter')).toHaveText('Frame ' + n + ' / 4')
     await expect(page.locator('video')).toHaveJSProperty('currentTime', pts)
+    await expect(page.locator('.compare-a strong')).toHaveText('#3')
+    await expect(page.locator('.compare-b strong')).toHaveText('#' + n)
+    await expect(page.locator('.compare-delta > span')).toHaveText(
+      n === 4 ? '+00:00.250' : n === 2 ? '−00:00.125' : '00:00.000',
+    )
   }
   await page.getByRole('button', { name: 'Contact sheet' }).click()
   const save = async () => {
@@ -186,6 +194,8 @@ test('nonzero start without an index supports estimates and time-only seeking wh
     await page.locator('input[type=file]').setInputFiles(file)
     await expect(page.locator('h1')).toHaveText('offset-' + rate + '.webm')
     await expect(page.locator('.clock')).toContainText('00:02.000')
+    await expect(page.locator('.compare-set')).toBeDisabled()
+    await expect(page.locator('.compare-note')).toHaveText(locales.en.compareUnavailable)
     await expect(page.getByRole('button', { name: 'Contact sheet' })).toBeDisabled()
     await expect(page.locator('#sheet-note')).toHaveText(locales.en.sheetUnavailable)
     await page.getByRole('button', { name: /^Go to(?: G)?$/ }).click()

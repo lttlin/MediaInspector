@@ -5,6 +5,7 @@ import { resolveLanguage, translator, locales, type Lang } from '../src/i18n.ts'
 import { field, indexAt, report, timecode, display } from '../src/analysis/model.ts'
 import { spectrum, envelope } from '../src/analysis/signal.ts'
 import { sheetPlan, decodeTime, matchesFrame } from '../src/analysis/sheet.ts'
+import { frameDelta } from '../src/analysis/comparison.ts'
 import { imageType, inspect, InspectError } from '../src/analysis/inspect.ts'
 import { silentWave } from './fixtures.ts'
 
@@ -62,6 +63,15 @@ test('time indexing follows presentation timestamps even at uneven intervals', (
   assert.equal(display(field('size', 12345, 'B'), 'en'), '12.35 KB')
   assert.equal(field('rate', NaN, 'fps', true).status, 'unavailable')
   assert.equal(field('frames', 0).status, 'measured')
+})
+test('A/B deltas use signed indexed times before rounding, including variable frame rates', () => {
+  const times = [0, 0.042, 0.167, 0.417]
+  assert.deepEqual(frameDelta(times, 1, 1), { frames: '0', elapsed: '00:00.000' })
+  assert.deepEqual(frameDelta(times, 3, 4), { frames: '+1', elapsed: '+00:00.250' })
+  assert.deepEqual(frameDelta(times, 4, 2), { frames: '−2', elapsed: '−00:00.375' })
+  assert.equal(frameDelta([0, 1 / 24, 2 / 24], 2, 3).elapsed, '+00:00.042')
+  assert.equal(frameDelta([0, 0.00002], 2, 1).elapsed, '−20 µs')
+  assert.equal(frameDelta([0, 3601.003], 1, 2).elapsed, '+01:00:01.003')
 })
 test('sheets sample unique indexed frames, including the endpoints and irregular short clips', () => {
   const times = [0, 0.042, 0.167, 0.417]
