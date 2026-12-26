@@ -7,7 +7,11 @@
 <details>
 <summary>View the worked example</summary>
 
-![Ember Lake with a filmstrip of three bookmarked frames in time order](docs/practice.png)
+![Previewing three Ember Lake frames with frame 145 already bookmarked](docs/practice.png)
+
+[Download the frame list · JSON](docs/ember-lake-frames.json)
+
+Use this list with the built-in Ember Lake video.
 
 </details>
 
@@ -53,16 +57,41 @@ Playback and seeking hide the split until a paused frame is verified. If verific
 Pause on an **Exact frame** and choose **Bookmark** below the timeline, or press **M**. The same action removes the bookmark. In Ember Lake, try bookmarking frames `288`, `1` and `145` in that order. The strip will show them in video order at `00:00.000`, `00:06.000` and `00:11.958`.
 
 - Select a thumbnail to pause and jump to its original indexed time. You can also use **Tab** and **Enter**. The current bookmark is highlighted only after verification. If decoding fails, select the thumbnail again to retry.
-- Use × on a thumbnail to remove it, or **Clear all** to remove the whole set after confirmation. **Esc** cancels the confirmation. Collapse **Bookmarks** to keep just the count and actions visible.
+- Use × on a thumbnail to remove it, or **Clear all** to remove the whole set after confirmation. **Esc** returns focus to **Clear all**. Confirming returns focus to **Bookmark**. Collapse **Bookmarks** to keep just the count and actions visible.
 - **Export PNG** saves exactly the bookmarked frames in chronological order as `MediaInspector.bookmarks.png`, with their original frame numbers and timecodes. During A/B comparison, bookmarks capture B. Export uses the stored thumbnails and leaves playback alone. Changing the set cancels any pending export.
 
 Each video can have up to 12 bookmarks. They require a frame index and a compatible decoder. The thumbnails stay in memory for the open file, are excluded from JSON reports and disappear when you close or switch files or reload. Use **Save frame** for a full-resolution image.
+
+### Resume a selection later
+
+1. Choose **Save list** in **Bookmarks** to download `MediaInspector.bookmarks.json`. Keep the original video separately.
+2. Reopen the video and choose **Import list** → **Choose a JSON list**, even if the strip is empty. Review the frame numbers, timecodes and new total. If you already bookmarked frame 145, the example below adds only 1 and 288.
+3. Choose **Add new frames** to verify the new thumbnails without seeking. **Cancel** or **Esc** stops the import. Existing bookmarks stay intact if any frame fails. Switching videos cancels the import and clears the previous session.
+
+Restoring a bookmark uses the same high-quality scaling and dark padding as saving it by hand. The app decodes one new frame at a time at its original size and releases it as soon as the thumbnail is ready.
+
+**Matching timestamps cannot identify a video.** The app compares the indexed frame count, the last frame’s start time and each selected frame’s start time. Different pictures can share those timings. Times are rounded to integer microseconds for the list. Decoding uses the original timestamps, including on variable-rate video.
+
+The list contains no file name, path, metadata, identifier or image data. It is separate from the inspection report. The file limit is 16 KiB and 12 entries. Repeated frames count once toward the 12-bookmark total. The three Ember Lake bookmarks produce this version 1 list.
+
+```json
+{
+  "version": 1,
+  "frameCount": 288,
+  "lastTimeUs": 11958333,
+  "frames": [
+    { "frame": 1, "timeUs": 0 },
+    { "frame": 145, "timeUs": 6000000 },
+    { "frame": 288, "timeUs": 11958333 }
+  ]
+}
+```
 
 ## Make a contact sheet
 
 Choose **Contact sheet** below the timeline. Each new video starts with the full range. Enter **Start frame** and **End frame** to narrow it, or use **Full video** to reset both fields. The first frame is 1. In Ember Lake, try `145` through `149` for five frames from `00:06.000` to `00:06.167`. Enter the same frame twice to export a single tile.
 
-Review the frame numbers and timecodes before choosing **Download PNG** or pressing **Enter** in a field. **Esc** closes the dialog without downloading. The sheet includes both endpoints and every frame in ranges of 12 or fewer. Longer ranges use 12 evenly spaced frame indices. Each tile shows the full picture, its original frame number and its indexed presentation time. On variable-rate video, the time intervals may differ.
+Review the frame numbers and timecodes before choosing **Download PNG** or pressing **Enter** in a field. **Esc** closes the dialog without downloading. Focus returns to **Contact sheet** when the dialog closes. The sheet includes both endpoints and every frame in ranges of 12 or fewer. Longer ranges use 12 evenly spaced frame indices. Each tile shows the full picture, its original frame number and its indexed presentation time. On variable-rate video, the time intervals may differ.
 
 The app requires a frame index and a compatible decoder. Invalid ranges block export. If any frame cannot be verified, no PNG is saved. There is no fallback to the full video. Click × beside the progress count to cancel. Closing or replacing the file also cancels a pending export. The download uses `MediaInspector.contact-sheet.png` and the selection stays out of the JSON report.
 

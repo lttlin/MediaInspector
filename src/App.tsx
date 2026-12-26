@@ -137,6 +137,14 @@ export function App() {
   }, [])
   const open = useCallback(
     async (source: Load) => {
+      // Dropping a bookmark list on the media target must not unload the video.
+      if (
+        typeof source !== 'string' &&
+        (/\.json$/i.test(source.name) || source.type === 'application/json')
+      ) {
+        setNotice('manifestRoute')
+        return
+      }
       reset()
       const controller = (task.current = new AbortController())
       const { signal } = controller

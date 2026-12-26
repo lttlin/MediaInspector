@@ -1,11 +1,14 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import { Bookmark, ChevronDown, Download, X } from 'lucide-react'
+import { Bookmark, ChevronDown, Download, FileDown, FileUp, X } from 'lucide-react'
+import { BookmarkImport } from './BookmarkImport.tsx'
+import { bookmarkFile } from './analysis/manifest.ts'
 import { download, timecode, type Position } from './analysis/model.ts'
 import { captureTile, markAction, markedSheet, toggleMark, type Mark } from './analysis/marks.ts'
 import { sheetLimit } from './analysis/sheet.ts'
 import type { ViewProps } from './Photo.tsx'
 
 type Props = Pick<ViewProps, 'media' | 't' | 'notify'> & {
+  canDecode: boolean | undefined
   source: RefObject<HTMLCanvasElement | null>
   position: Position
   playing: boolean
@@ -29,6 +32,7 @@ function Thumbnail({ pixels }: { pixels: ImageData }) {
 
 export function useFrameMarks({
   media,
+  canDecode,
   source,
   position,
   playing,
@@ -39,6 +43,8 @@ export function useFrameMarks({
 }: Props) {
   const [marks, setMarks] = useState<Mark[]>([])
   const [expanded, setExpanded] = useState(true)
+  const [importing, setImporting] = useState(false)
+  const importButton = useRef<HTMLButtonElement>(null)
   const [busy, setBusy] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
   const list = useRef<HTMLOListElement>(null)
@@ -73,6 +79,7 @@ export function useFrameMarks({
   function change(next: Mark[]) {
     // A PNG that still contains a removed frame must not be offered for download.
     cancel()
+    setImporting(false)
     if (!marks.length) setExpanded(true)
     if (list.current?.contains(document.activeElement)) {
       const current = document.activeElement?.closest('li')
@@ -82,6 +89,22 @@ export function useFrameMarks({
     }
     if (!next.length) trigger.current?.focus()
     setMarks(next)
+  }
+
+  function saveList() {
+    try {
+      download(bookmarkFile(media, marks), 'MediaInspector.bookmarks.json')
+    } catch {
+      notify('actionError')
+    }
+  }
+
+  function finishImport(result?: Mark[]) {
+    importButton.current?.focus({ preventScroll: true })
+    if (!result) return setImporting(false)
+    change(result)
+    setExpanded(true)
+    notify('manifestSuccess')
   }
 
   function toggle() {
@@ -145,32 +168,71 @@ export function useFrameMarks({
     />
   ))
 
-  const tray = marks.length > 0 && (
-    <section className="marks" aria-label={t('marks')}>
+  const empty = !marks.length
+  const tray = (!empty || (media.times && canDecode !== false)) && (
+    <section className={empty ? 'marks marks-empty' : 'marks'} aria-label={t('marks')}>
       <div className="marks-header">
-        <button
-          className="marks-fold"
-          aria-expanded={expanded}
-          aria-controls="mark-list"
-          onClick={() => setExpanded(!expanded)}
-        >
-          <ChevronDown />
-          {t('marks')}
-          <span aria-live="polite">
-            {marks.length} / {sheetLimit}
+        {empty ? (
+          <span className="marks-label">
+            <Bookmark />
+            {t('marks')}
           </span>
-        </button>
+        ) : (
+          <button
+            className="marks-fold"
+            aria-expanded={expanded}
+            aria-controls="mark-list"
+            onClick={() => setExpanded(!expanded)}
+          >
+            <ChevronDown />
+            {t('marks')}
+            <span aria-live="polite">
+              {marks.length} / {sheetLimit}
+            </span>
+          </button>
+        )}
         <div className="marks-actions">
-          <button className="marks-clear" onClick={() => dialog.current?.showModal()}>
-            {t('marksClear')}
+          {!empty && (
+            <button
+              className="marks-clear"
+              onClick={(e) => {
+                e.currentTarget.focus({ preventScroll: true })
+                dialog.current?.showModal()
+              }}
+            >
+              {t('marksClear')}
+            </button>
+          )}
+          <button
+            ref={importButton}
+            className="marks-import"
+            aria-haspopup="dialog"
+            disabled={!canDecode}
+            onClick={() => setImporting(true)}
+          >
+            <FileUp />
+            {t('manifestImport')}
           </button>
-          <button className="marks-export" onClick={save}>
-            {busy ? <X /> : <Download />}
-            {t(busy ? 'marksCancelExport' : 'marksExport')}
-          </button>
+          {!empty && (
+            <>
+              <button
+                className="marks-json"
+                onClick={saveList}
+                title={t('manifestPrivacy')}
+                aria-description={t('manifestPrivacy')}
+              >
+                <FileDown />
+                {t('manifestExport')}
+              </button>
+              <button className="marks-export" onClick={save}>
+                {busy ? <X /> : <Download />}
+                {t(busy ? 'marksCancelExport' : 'marksExport')}
+              </button>
+            </>
+          )}
         </div>
       </div>
-      <ol id="mark-list" hidden={!expanded} ref={list}>
+      <ol id="mark-list" hidden={empty || !expanded} ref={list}>
         {expanded &&
           marks.map(({ frame, seconds, pixels }) => {
             const clock = timecode(seconds)
@@ -200,7 +262,7 @@ export function useFrameMarks({
             )
           })}
       </ol>
-      {unavailable && <p role="status">{t('marksRetry')}</p>}
+      {!empty && unavailable && <p role="status">{t('marksRetry')}</p>}
       {marks.length === sheetLimit && <p role="status">{t('marksFull')}</p>}
       <dialog
         ref={dialog}
@@ -228,6 +290,7 @@ export function useFrameMarks({
           </div>
         </div>
       </dialog>
+      {importing && <BookmarkImport media={media} marks={marks} close={finishImport} t={t} />}
     </section>
   )
   return { control, ticks, tray, toggle }

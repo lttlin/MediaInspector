@@ -45,13 +45,15 @@ export function ContactSheet({ media, t, canDecode }: Props) {
   const unavailable = !max || canDecode === false || (!!first && !!last && !reversed && !plan)
   const busy = completed !== null
   const label = t(busy ? 'cancelSheet' : 'sheet')
-  function openOrCancel() {
+  function openOrCancel(button: HTMLButtonElement) {
     if (job.current) {
       job.current.abort()
       job.current = null
       setCompleted(null)
       return
     }
+    // WebKit mouse clicks need not focus buttons. Let showModal remember the opener.
+    button.focus({ preventScroll: true })
     setOpen(true)
   }
 
@@ -83,7 +85,7 @@ export function ContactSheet({ media, t, canDecode }: Props) {
         aria-haspopup={busy ? undefined : 'dialog'}
         aria-describedby={unavailable || failed ? 'sheet-note' : undefined}
         title={unavailable ? t('sheetUnavailable') : label}
-        onClick={openOrCancel}
+        onClick={(e) => openOrCancel(e.currentTarget)}
         disabled={!canDecode || unavailable}
       >
         {busy ? <X /> : <Grid2X2 />}

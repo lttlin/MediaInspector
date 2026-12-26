@@ -36,7 +36,7 @@ export function toggleMark(
 
 // Snapshot the verified canvas, never the video element or the comparison overlay.
 // Keep just one sheet-sized bitmap per mark, even for a high-resolution source.
-export function captureTile(source: HTMLCanvasElement, size: VideoSize) {
+export function captureTile(source: HTMLCanvasElement | OffscreenCanvas, size: VideoSize) {
   if (!source.width || !source.height) throw new Error('Empty frame')
   const { w, h } = tileSize(size.width, size.height)
   const tile = document.createElement('canvas')

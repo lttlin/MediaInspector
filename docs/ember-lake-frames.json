@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "frameCount": 288,
+  "lastTimeUs": 11958333,
+  "frames": [
+    {
+      "frame": 1,
+      "timeUs": 0
+    },
+    {
+      "frame": 145,
+      "timeUs": 6000000
+    },
+    {
+      "frame": 288,
+      "timeUs": 11958333
+    }
+  ]
+}

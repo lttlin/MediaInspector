@@ -96,6 +96,7 @@ export function Player({
   const unavailable = !times || canDecode === false || decodeMiss
   const marks = useFrameMarks({
     media,
+    canDecode,
     source: canvas,
     position: { mode, seconds: shownTime, frame: frameNumber },
     playing,
