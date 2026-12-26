@@ -24,6 +24,7 @@ import { spectrum } from './analysis/signal.ts'
 import { decodeTime, matchesFrame } from './analysis/sheet.ts'
 import { ContactSheet } from './ContactSheet.tsx'
 import { useFrameComparison } from './FrameComparison.tsx'
+import { useFrameMarks } from './FrameMarks.tsx'
 import { Jump } from './Jump.tsx'
 import { frameLimit, type JumpUnit } from './analysis/jump.ts'
 import { SignalView } from './SignalView.tsx'
@@ -76,6 +77,7 @@ export function Player({
   const [time, setTime] = useState(0)
   const [exact, setExact] = useState<number | null>(null)
   const [decodeMiss, setDecodeMiss] = useState(false)
+  const [retry, setRetry] = useState(0)
   const [speed, setSpeed] = useState(1)
   const [failed, setFailed] = useState(false)
   const [scrubbing, setScrubbing] = useState(false)
@@ -91,12 +93,23 @@ export function Player({
   const shownTime = precise ? times![exact] : time
   const mode = precise ? 'precise' : 'approximate'
   const frameNumber = precise ? exact + 1 : undefined
+  const unavailable = !times || canDecode === false || decodeMiss
+  const marks = useFrameMarks({
+    media,
+    source: canvas,
+    position: { mode, seconds: shownTime, frame: frameNumber },
+    playing,
+    unavailable,
+    seek,
+    t,
+    notify,
+  })
   const compare = useFrameComparison({
     source: canvas,
     times,
     frame: frameNumber,
     playing,
-    unavailable: !times || canDecode === false || decodeMiss,
+    unavailable,
     t,
     notify,
   })
@@ -171,7 +184,7 @@ export function Player({
       clearTimeout(timer)
       void frames?.return().catch(() => {})
     }
-  }, [playing, scrubbing, video, times, index])
+  }, [playing, scrubbing, video, times, index, retry])
 
   useEffect(() => {
     if (!playing) return
@@ -198,7 +211,10 @@ export function Player({
     el.pause()
     if (!failed) el.currentTime = next
     setPlaying(false)
-    if (!times || indexAt(times, next) !== exact) setExact(null)
+    const target = times ? indexAt(times, next) : null
+    if (target !== exact) setExact(null)
+    // A second click on a failed bookmark has the same index but needs a fresh decode.
+    if (decodeMiss && target === index) setRetry((n) => n + 1)
     setTime(next)
   }
   function openJump(unit: JumpUnit) {
@@ -250,6 +266,11 @@ export function Player({
         return
       }
       if (e.target instanceof HTMLInputElement) return
+      if (video && !e.shiftKey && e.key.toLowerCase() === 'm') {
+        e.preventDefault()
+        if (!e.repeat) marks.toggle()
+        return
+      }
       if (
         e.code === 'Space' &&
         !(
@@ -455,6 +476,7 @@ export function Player({
         </div>
         <div className="track">
           {video ? <Filmstrip media={media} onReady={setCanDecode} /> : <div className="rail" />}
+          {video && marks.ticks}
           <div className="playhead" style={{ left: (100 * shownTime) / duration + '%' }} />
           {range}
         </div>
@@ -475,6 +497,7 @@ export function Player({
           </div>
           <div className="captures">
             {compare.controls}
+            {marks.control}
             <button className="save capture-frame" onClick={save} disabled={!precise && !ready}>
               <Camera />
               {t('capture')}
@@ -486,6 +509,7 @@ export function Player({
       ) : (
         <div className="playerfoot">{t('signalInfo')}</div>
       )}
+      {video && marks.tray}
     </div>
   )
 }

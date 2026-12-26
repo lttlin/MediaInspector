@@ -78,6 +78,7 @@ function Help({ t, open, close }: { t: Translate; open: OpenSample; close: () =>
             ['timeline', 'seekInfo'],
             ['jump', 'jumpKeys'],
             ['compare', 'compareHelp'],
+            ['marks', 'marksHelp'],
             ['audio', 'signalInfo'],
           ] as const
         ).map(([k, v]) => (

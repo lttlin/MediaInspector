@@ -4,6 +4,13 @@
 
 ![MediaInspector showing the original Ember Lake video, frame timeline and file details](docs/workbench.png)
 
+<details>
+<summary>View the worked example</summary>
+
+![Ember Lake with a filmstrip of three bookmarked frames in time order](docs/practice.png)
+
+</details>
+
 ## Which frame would you keep?
 
 In **Ember Lake**, the birds are tiny. The difference between a silhouette and a speck can be a single frame. Open **Contact sheet**, set the range to **145–151**, and compare all seven images with their timestamps.
@@ -18,7 +25,7 @@ The PNG is useful for a review thread. For a decoder bug, export the JSON report
 
 | Input | Tools | Formats |
 | --- | --- | --- |
-| Video | Playback speeds, timeline, indexed thumbnails, frame and timecode jumps, frame stepping, A/B comparison, PNG capture and contact sheets, primary video and audio tracks | MP4, QuickTime, WebM, Matroska, MPEG-TS |
+| Video | Playback speeds, timeline, indexed thumbnails, frame and timecode jumps, frame stepping, A/B comparison, frame bookmarks, PNG capture and contact sheets, primary video and audio tracks | MP4, QuickTime, WebM, Matroska, MPEG-TS |
 | Audio | Channel 1 peak envelope, sample peak and RMS, spectrum at the playhead, frequency probe | WAVE, MP3, M4A, AAC/ADTS, FLAC, Ogg with compatible codecs |
 | Images | Fit, native pixels, wheel/button zoom, drag to pan, selected EXIF fields | JPEG, PNG, GIF, WebP, BMP, AVIF |
 
@@ -40,6 +47,16 @@ Choose **Go to** beside the playback clock. Press **G** to focus the frame numbe
 3. Drag the divider with a mouse or finger. With keyboard focus on the divider, use the arrow keys, **Home** or **End**. **Esc** returns focus to the comparison button so the arrows step frames again. Choose **Replace A** to keep the current picture as the new reference, or × beside it to clear A.
 
 Playback and seeking hide the split until a paused frame is verified. If verification fails, try another frame. Comparison requires an index and a compatible decoder. The reference stays in memory until replaced, cleared or the file closes or changes. **Save frame** captures the current picture alone, even with the divider all the way to the right. The comparison never changes the JSON report or contact sheet.
+
+## Bookmark and revisit frames
+
+Pause on an **Exact frame** and choose **Bookmark** below the timeline, or press **M**. The same action removes the bookmark. In Ember Lake, try bookmarking frames `288`, `1` and `145` in that order. The strip will show them in video order at `00:00.000`, `00:06.000` and `00:11.958`.
+
+- Select a thumbnail to pause and jump to its original indexed time. You can also use **Tab** and **Enter**. The current bookmark is highlighted only after verification. If decoding fails, select the thumbnail again to retry.
+- Use × on a thumbnail to remove it, or **Clear all** to remove the whole set after confirmation. **Esc** cancels the confirmation. Collapse **Bookmarks** to keep just the count and actions visible.
+- **Export PNG** saves exactly the bookmarked frames in chronological order as `MediaInspector.bookmarks.png`, with their original frame numbers and timecodes. During A/B comparison, bookmarks capture B. Export uses the stored thumbnails and leaves playback alone. Changing the set cancels any pending export.
+
+Each video can have up to 12 bookmarks. They require a frame index and a compatible decoder. The thumbnails stay in memory for the open file, are excluded from JSON reports and disappear when you close or switch files or reload. Use **Save frame** for a full-resolution image.
 
 ## Make a contact sheet
 
